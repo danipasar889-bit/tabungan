@@ -1712,6 +1712,46 @@ function renderMathEnd(skipSave){
 }
 
 // Sistem Penonton (Mode Hanya Lihat via Link Invite / Kode Pantau / File Pantau)
+// Sistem Penonton (Live Otomatis via GitHub Gist + Fallback Offline)
+const GK='tabungan_gist_v1',GVK='tabungan_gist_view_v1',G_FILE='tabungan-pantau.json',G_POLL_MS=30000;
+const defGC=()=>({token:'',gistId:'',auto:true,days:-1,lastSync:0,lastCode:'',lastDataHash:'',lastErr:'',pending:false});
+function loadGC(){try{return Object.assign(defGC(),JSON.parse(localStorage.getItem(GK))||{})}catch(e){return defGC()}}
+function saveGC(){try{localStorage.setItem(GK,JSON.stringify(GC))}catch(e){}}
+function clearGC(){GC=defGC();try{localStorage.removeItem(GK)}catch(e){}}
+function loadGV(){try{return JSON.parse(localStorage.getItem(GVK))||null}catch(e){return null}}
+function saveGV(){try{if(GV)localStorage.setItem(GVK,JSON.stringify(GV))}catch(e){}}
+function clearGV(){GV=null;try{localStorage.removeItem(GVK)}catch(e){}}
+let GC=loadGC(),GV=loadGV();
+
+Object.assign(IC,{
+  refresh:'<path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/>',
+  cloud:'<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9z"/>'
+});
+Object.assign(ui,{viewGistId:'',viewEtag:'',viewRawBase:'',viewCheckedAt:0,viewOffline:false,viewBusy:false,viewTimer:null,gistTimer:null,gistSyncing:false,gistPending:false});
+
+const _baseSave=save;
+save=function(){_baseSave();if(!isView())scheduleGistSync()};
+
+const _baseRender=render;
+render=function(){
+  _baseRender();
+  if(isView()){
+    renderViewBar();
+    if(ui.viewGistId)$('dCd').textContent='diperbarui '+shortDate(ui.viewGen)+', '+timeStr(ui.viewGen);
+  }
+};
+
+openMenu=function(){
+  const it=(i,t,f,sub)=>`<button class="btn w-full flex items-center gap-3" style="text-align:left" onclick="closeM();${f}">${ic(i,18)}<span class="min-w-0"><span class="block">${t}</span>${sub?`<span class="block text-[11px] font-normal mu">${sub}</span>`:''}</span></button>`;
+  const vwLbl=isView()?(ui.viewGistId?'Mode Penonton (Live)':'Mode Penonton (aktif)'):'Mode Penonton & Link Live';
+  const vwSub=isView()
+    ?(ui.viewGistId?'Perbarui data, salin link, atau keluar':'Muat link baru atau keluar')
+    :(GC.token&&GC.gistId
+      ?(ui.gistSyncing?'Menyinkronkan ke GitHub Gist…':GC.lastErr?'Gagal sinkron · ketuk untuk cek':GC.pending?'Menunggu koneksi untuk sinkron':'Gist aktif · '+(GC.auto?'sinkron otomatis':'sinkron manual'))
+      :'Link tetap otomatis via GitHub Gist');
+  modal('Menu',`<div class="grid gap-2">${it('game','Game Matematika','openMath()','Asah hitung cepat: Mudah, Sedang, Sulit')}${it('users',vwLbl,'openViewerModal()',vwSub)}${it('chat','Kak Saku AI','openAI()','Pendamping menabung offline')}${it('info','Tentang aplikasi','about()')}</div>`);
+};
+
 const V_T2C={setor:0,tarik:1,bunga:2,transfer:3},V_C2T=['setor','tarik','bunga','transfer'];
 function b64uEnc(bytes){
   let s='';for(let i=0;i<bytes.length;i+=4096)s+=String.fromCharCode(...bytes.subarray(i,i+4096));
@@ -1769,6 +1809,7 @@ function viewerPayloadObj(days){
   const ch=sha256('tbv1|'+JSON.stringify(core)).slice(0,8).toUpperCase();
   return Object.assign(core,{ch});
 }
+const viewerDataHash=obj=>sha256('tbd1|'+JSON.stringify({set:obj.set,pk:obj.pk,hist:obj.hist,gm:obj.gm,tr:obj.tr}));
 async function buildViewerToken(days){
   const obj=viewerPayloadObj(days);
   const raw=new TextEncoder().encode(JSON.stringify(obj));
@@ -1830,30 +1871,402 @@ async function parseViewerInput(rawInput){
   else throw new Error('Link atau kode pantau tidak dikenali.');
   return unpackViewerObj(JSON.parse(new TextDecoder().decode(bytes)));
 }
-function enterViewerMode(parsed){
+
+// Sinkronisasi Live GitHub Gist
+function extractGistId(raw){
+  const s=String(raw||'').trim();
+  if(!s||s.startsWith('{')||/^TBV[01]\./i.test(s)||/[#?&]lihat=/i.test(s))return null;
+  let m=s.match(/(?:^|[#?&])gist=([a-f0-9]{8,64})\b/i);
+  if(m)return m[1].toLowerCase();
+  m=s.match(/gist\.github(?:usercontent)?\.com\/(?:[^/\s#?]+\/)?([a-f0-9]{20,64})(?:[/?#]|$)/i);
+  if(m)return m[1].toLowerCase();
+  m=s.match(/api\.github\.com\/gists\/([a-f0-9]{20,64})(?:[/?#]|$)/i);
+  if(m)return m[1].toLowerCase();
+  if(/^[a-f0-9]{20,64}$/i.test(s))return s.toLowerCase();
+  return null;
+}
+function gistShareUrl(id){
+  try{
+    const u=new URL(location.href);
+    u.searchParams.delete('lihat');u.searchParams.delete('gist');
+    u.hash='gist='+id;
+    return u.toString();
+  }catch(e){
+    return location.href.split('#')[0].split('?')[0]+'#gist='+id;
+  }
+}
+function gistHttpErr(st,isCreate){
+  if(st===401)return'Token GitHub tidak valid atau sudah kedaluwarsa.';
+  if(st===403)return'Akses ditolak. Pastikan token memiliki izin/scope "gist".';
+  if(st===404)return isCreate?'Endpoint Gist tidak ditemukan.':'Gist tidak ditemukan atau token bukan pemilik Gist ini.';
+  if(st===422)return'Format data ditolak GitHub (kode 422).';
+  if(st===429)return'Terlalu banyak permintaan ke GitHub. Coba lagi sebentar.';
+  return'GitHub mengembalikan error (kode '+st+').';
+}
+function scheduleGistSync(delay=1500){
+  if(isView()||!GC.token||!GC.gistId||!GC.auto)return;
+  clearTimeout(ui.gistTimer);
+  ui.gistTimer=setTimeout(()=>syncGistNow(false),delay);
+}
+async function syncGistNow(manual=false){
+  if(isView()||!GC.token||!GC.gistId)return false;
+  if(!navigator.onLine){
+    GC.pending=true;saveGC();updateGistStatusUI();
+    if(manual)toast('Tidak ada koneksi internet',2800);
+    return false;
+  }
+  if(ui.gistSyncing){ui.gistPending=true;return false}
+  const obj=viewerPayloadObj(typeof GC.days==='number'?GC.days:-1);
+  const dh=viewerDataHash(obj);
+  if(!manual&&!GC.pending&&dh===GC.lastDataHash)return true;
+  ui.gistSyncing=true;ui.gistPending=false;updateGistStatusUI();
+  try{
+    const res=await fetch('https://api.github.com/gists/'+encodeURIComponent(GC.gistId),{
+      method:'PATCH',
+      headers:{Authorization:'Bearer '+GC.token,Accept:'application/vnd.github+json','Content-Type':'application/json'},
+      body:JSON.stringify({files:{[G_FILE]:{content:JSON.stringify(obj)}}})
+    });
+    if(!res.ok)throw new Error(gistHttpErr(res.status,false));
+    GC.lastSync=Date.now();GC.lastCode=obj.ch;GC.lastDataHash=dh;GC.lastErr='';GC.pending=false;
+    saveGC();
+    ui.gistSyncing=false;updateGistStatusUI();
+    if(manual)toast('Data penonton berhasil diperbarui');
+    else if((ui.toastUntil||0)<=Date.now())toast('Data penonton tersinkron',1800);
+    if(ui.gistPending){ui.gistPending=false;scheduleGistSync(800)}
+    return true;
+  }catch(e){
+    const msg=e&&e.message?e.message:'Gagal menyinkronkan ke GitHub Gist.';
+    GC.lastErr=msg;GC.pending=true;saveGC();
+    ui.gistSyncing=false;updateGistStatusUI();
+    if(manual||/token|dihapus/i.test(msg))toast(msg,3600);
+    return false;
+  }
+}
+async function connectGist(){
+  if(isView())return;
+  const tokEl=$('vwGistTok'),idEl=$('vwGistIdIn'),dEl=$('vwGistDays'),aEl=$('vwGistAuto'),btn=$('vwConnBtn'),err=$('err');
+  const setErr=(m,col='var(--bad)')=>{if(err){err.style.color=col;err.textContent=m}};
+  const tok=tokEl?tokEl.value.trim():'';
+  if(tok.length<10)return setErr('Tempel Token GitHub (Personal Access Token) yang valid.');
+  const rawId=idEl?idEl.value.trim():'';
+  let existId=null;
+  if(rawId){
+    existId=extractGistId(rawId);
+    if(!existId)return setErr('ID atau URL Gist lama tidak valid.');
+  }
+  if(!navigator.onLine)return setErr('Butuh koneksi internet untuk menghubungkan GitHub Gist.');
+  const days=dEl?Number(dEl.value):-1,auto=aEl?!!aEl.checked:true;
+  const obj=viewerPayloadObj(days),dh=viewerDataHash(obj);
+  if(btn){btn.disabled=true;btn.textContent='Menghubungkan…'}
+  setErr(existId?'Menghubungkan ke Gist lama…':'Membuat Secret Gist baru…','var(--mu)');
+  try{
+    const url=existId?'https://api.github.com/gists/'+encodeURIComponent(existId):'https://api.github.com/gists';
+    const body=existId
+      ?{files:{[G_FILE]:{content:JSON.stringify(obj)}}}
+      :{description:'Tabungan Bunga Harian — Data Pantau (Hanya Lihat)',public:false,files:{[G_FILE]:{content:JSON.stringify(obj)}}};
+    const res=await fetch(url,{
+      method:existId?'PATCH':'POST',
+      headers:{Authorization:'Bearer '+tok,Accept:'application/vnd.github+json','Content-Type':'application/json'},
+      body:JSON.stringify(body)
+    });
+    if(!res.ok)throw new Error(gistHttpErr(res.status,!existId));
+    const data=await res.json();
+    if(!data||!data.id)throw new Error('Respons GitHub tidak memuat ID Gist.');
+    GC={token:tok,gistId:data.id,auto,days,lastSync:Date.now(),lastCode:obj.ch,lastDataHash:dh,lastErr:'',pending:false};
+    saveGC();
+    openViewerModal();
+    toast(existId?'Terhubung ke Gist lama & diperbarui':'Link pantau otomatis siap dibagikan!');
+  }catch(e){
+    setErr(e&&e.message?e.message:'Gagal terhubung ke GitHub Gist.');
+    if(btn){btn.disabled=false;btn.textContent='Buat & Aktifkan Link Otomatis'}
+  }
+}
+function updateGistPrefs(){
+  if(!GC.gistId)return;
+  const dEl=$('vwGistDays'),aEl=$('vwGistAuto'),prevDays=GC.days;
+  if(dEl)GC.days=Number(dEl.value);
+  if(aEl)GC.auto=!!aEl.checked;
+  saveGC();updateGistStatusUI();
+  if(prevDays!==GC.days&&GC.auto)syncGistNow(true);
+  else toast(GC.auto?'Sinkron otomatis aktif':'Sinkron otomatis dimatikan');
+}
+function changeGistToken(){
+  if(isView()||!GC.gistId)return;
+  modal('Ganti Token GitHub',
+    `<p class="text-xs mu">Link pantau tetap (<b class="num">${esc(GC.gistId.slice(0,8))}…</b>) tidak akan berubah. Masukkan token baru yang memiliki izin <b>gist</b>.</p>`+
+    `<label class="block text-xs"><span class="mu">Token GitHub baru</span><div class="relative mt-1"><input id="newGTok" type="password" autocomplete="off" class="inp text-xs" style="padding-right:2.6rem" placeholder="ghp_... atau github_pat_..."><button type="button" class="btn ib" style="position:absolute;right:.3rem;top:50%;transform:translateY(-50%);border:0;background:transparent" onclick="togglePinVis('newGTok',this)" aria-label="Tampilkan token">${ic('eye',16)}</button></div></label>`,
+    ()=>{
+      const tok=$('newGTok').value.trim();
+      if(tok.length<10)return'Masukkan token GitHub yang valid.';
+      const btn=$('okb'),err=$('err');
+      if(btn){btn.disabled=true;btn.textContent='Memeriksa…'}
+      if(err){err.style.color='var(--mu)';err.textContent='Menguji token ke GitHub…'}
+      (async()=>{
+        try{
+          const obj=viewerPayloadObj(typeof GC.days==='number'?GC.days:-1);
+          const res=await fetch('https://api.github.com/gists/'+encodeURIComponent(GC.gistId),{
+            method:'PATCH',
+            headers:{Authorization:'Bearer '+tok,Accept:'application/vnd.github+json','Content-Type':'application/json'},
+            body:JSON.stringify({files:{[G_FILE]:{content:JSON.stringify(obj)}}})
+          });
+          if(!res.ok)throw new Error(gistHttpErr(res.status,false));
+          GC.token=tok;GC.lastSync=Date.now();GC.lastCode=obj.ch;GC.lastDataHash=viewerDataHash(obj);GC.lastErr='';GC.pending=false;
+          saveGC();openViewerModal();toast('Token GitHub diperbarui');
+        }catch(e){
+          if(err){err.style.color='var(--bad)';err.textContent=e&&e.message?e.message:'Gagal memperbarui token.'}
+          if(btn){btn.disabled=false;btn.textContent='Simpan token'}
+        }
+      })();
+      return false;
+    },'Simpan token');
+}
+function disconnectGist(){
+  if(isView()||!GC.gistId)return;
+  const gid=GC.gistId;
+  modal('Putuskan koneksi Gist?',
+    `<p class="text-sm">Token GitHub akan dihapus dari perangkat ini dan data tidak lagi diperbarui otomatis.</p>`+
+    `<p class="text-xs mu">Penonton yang sudah punya link masih bisa melihat salinan terakhir sampai kamu menghapus Gist-nya di GitHub: <a href="https://gist.github.com/${encodeURIComponent(gid)}" target="_blank" rel="noopener" class="lnk">buka Gist ini</a>.</p>`,
+    ()=>{clearTimeout(ui.gistTimer);ui.gistPending=false;clearGC();openViewerModal();toast('Koneksi Gist diputuskan');return false},
+    'Ya, putuskan','bad');
+}
+async function fetchGistPayload(id,opts={}){
+  const url='https://api.github.com/gists/'+encodeURIComponent(id);
+  const headers={Accept:'application/vnd.github+json'};
+  if(!opts.force&&opts.etag)headers['If-None-Match']=opts.etag;
+  let res;
+  try{res=await fetch(url,{headers,cache:opts.force?'no-store':'no-cache'})}
+  catch(e){throw new Error('Tidak dapat terhubung ke GitHub. Periksa koneksi internet.')}
+  if(res.status===304)return{notModified:true,etag:opts.etag};
+  if(res.status===404)throw new Error('Link pantau Gist tidak ditemukan atau sudah dihapus pengelola.');
+  if((res.status===403||res.status===429)&&opts.rawBase){
+    try{
+      const rr=await fetch(opts.rawBase+(opts.rawBase.includes('?')?'&':'?')+'_='+Date.now(),{cache:'no-store'});
+      if(rr.ok){
+        const rawObj=await rr.json();
+        return{obj:rawObj,parsed:unpackViewerObj(rawObj),etag:opts.etag||'',rawBase:opts.rawBase};
+      }
+    }catch(_){}
+  }
+  if(res.status===403||res.status===429)throw new Error('Batas cek GitHub tercapai sementara. Coba lagi beberapa menit.');
+  if(!res.ok)throw new Error('Gagal mengambil data dari GitHub (kode '+res.status+').');
+  const data=await res.json();
+  const files=data&&data.files?data.files:{};
+  const file=files[G_FILE]||Object.values(files).find(f=>f&&/\.json$/i.test(f.filename||''))||Object.values(files)[0];
+  if(!file)throw new Error('Gist kosong dan tidak berisi file data pantau.');
+  let content=file.content;
+  const rawBase=file.raw_url?file.raw_url.replace(/\/raw\/[^/]+\//,'/raw/'):(opts.rawBase||'');
+  if((file.truncated||typeof content!=='string')&&file.raw_url){
+    const rr=await fetch(file.raw_url,{cache:'no-store'});
+    if(!rr.ok)throw new Error('Gagal mengunduh isi file Gist.');
+    content=await rr.text();
+  }
+  let obj;
+  try{obj=JSON.parse(content)}catch(e){throw new Error('Isi Gist bukan data pantau JSON yang valid.')}
+  return{obj,parsed:unpackViewerObj(obj),etag:res.headers.get('etag')||'',rawBase};
+}
+function startViewerPoll(){
+  stopViewerPoll();
+  ui.viewTimer=setInterval(()=>{
+    if(isView()&&ui.viewGistId&&!document.hidden&&navigator.onLine&&!isPrinting()){
+      loadGistViewer(ui.viewGistId,{bg:true});
+    }
+  },G_POLL_MS);
+}
+function stopViewerPoll(){clearInterval(ui.viewTimer);ui.viewTimer=null}
+async function loadGistViewer(id,opts={}){
+  const gid=extractGistId(id);
+  if(!gid){if(opts.fromModal)throw new Error('ID atau link Gist tidak valid.');return false}
+  if(ui.viewBusy&&opts.bg)return false;
+  if(opts.initial&&!isView()&&GV&&GV.id===gid&&GV.lastObj){
+    try{
+      const cached=unpackViewerObj(GV.lastObj);
+      enterViewerMode(cached,{gistId:gid,rawBase:GV.rawBase||'',checkedAt:GV.checkedAt||0,offline:!navigator.onLine,keepUrl:!!opts.fromSaved,silent:true});
+    }catch(_){}
+  }
+  const alreadySame=isView()&&ui.viewGistId===gid;
+  if(!navigator.onLine){
+    if(alreadySame){
+      ui.viewOffline=true;renderViewBar();updateGistViewerModalUI();
+      if(opts.force)toast('Offline · menampilkan data tersimpan',2800);
+      return true;
+    }
+    const msg='Tidak ada koneksi internet untuk memuat link pantau.';
+    if(opts.fromModal)throw new Error(msg);
+    toast(msg,3200);
+    return false;
+  }
+  if(alreadySame){ui.viewBusy=true;renderViewBar();updateGistViewerModalUI()}
+  else if(opts.initial){toast('Memuat data penonton…',2200)}
+  try{
+    const res=await fetchGistPayload(gid,{
+      force:!!opts.force||!alreadySame,
+      etag:alreadySame?ui.viewEtag:'',
+      rawBase:alreadySame?ui.viewRawBase:(GV&&GV.id===gid?GV.rawBase:'')
+    });
+    ui.viewBusy=false;
+    if(res.notModified){
+      ui.viewCheckedAt=Date.now();ui.viewOffline=false;
+      if(GV&&GV.id===gid){GV.checkedAt=ui.viewCheckedAt;saveGV()}
+      renderViewBar();updateGistViewerModalUI();
+      if(opts.force&&!opts.bg&&!opts.initial)toast('Data sudah paling baru');
+      return true;
+    }
+    const now=Date.now();
+    const changed=!alreadySame||res.parsed.code!==ui.viewCode||res.parsed.gen!==ui.viewGen;
+    const isMgrPreview=!!(GC&&GC.token&&GC.gistId===gid);
+    GV={id:gid,rawBase:res.rawBase||'',lastObj:res.obj,checkedAt:now,auto:!isMgrPreview};
+    saveGV();
+    if(alreadySame){
+      enterViewerMode(res.parsed,{gistId:gid,etag:res.etag,rawBase:res.rawBase,checkedAt:now,offline:false,bg:true,changed});
+      updateGistViewerModalUI();
+      if(!changed&&opts.force&&!opts.bg&&!opts.initial)toast('Data sudah paling baru');
+    }else{
+      enterViewerMode(res.parsed,{gistId:gid,etag:res.etag,rawBase:res.rawBase,checkedAt:now,offline:false,keepUrl:!!opts.fromSaved});
+    }
+    return true;
+  }catch(e){
+    ui.viewBusy=false;
+    const msg=e&&e.message?e.message:'Gagal memuat data dari GitHub Gist.';
+    if(alreadySame){
+      ui.viewOffline=true;renderViewBar();updateGistViewerModalUI();
+      if(opts.force&&!opts.bg)toast(msg,3400);
+      return false;
+    }
+    if(opts.fromModal)throw new Error(msg);
+    toast(msg,3800);
+    return false;
+  }
+}
+function refreshActiveViewer(){if(isView()&&ui.viewGistId)loadGistViewer(ui.viewGistId,{force:true})}
+
+function renderViewBar(){
+  const vb=$('viewBar');if(!vb)return;
+  if(!isView()){vb.classList.add('hidden');vb.innerHTML='';return}
+  vb.classList.remove('hidden');
+  if(ui.viewGistId){
+    const pillBg=ui.viewOffline?'rgba(180,83,9,.14)':'rgba(11,122,85,.14)';
+    const pillCol=ui.viewOffline?'var(--am)':'var(--ok)';
+    const pillTxt=ui.viewBusy?'Memeriksa…':ui.viewOffline?'Offline':'Otomatis';
+    vb.innerHTML=`<div class="flex items-center gap-2 min-w-0"><span style="color:${pillCol};flex:none">${ic('cloud',16)}</span><div class="min-w-0"><p class="font-extrabold flex items-center gap-1.5 flex-wrap"><span>Mode Penonton · Live</span><span class="pill" style="font-size:.62rem;padding:.1rem .45rem;background:${pillBg};color:${pillCol}">${pillTxt}</span></p><p class="mu text-[11px]">Data per ${shortDate(ui.viewGen)}, ${timeStr(ui.viewGen)}${ui.viewCheckedAt&&!ui.viewOffline?' · Cek '+timeStr(ui.viewCheckedAt):''} · Kode <b class="num">${esc(ui.viewCode)}</b></p></div></div><div class="flex gap-1.5"><button type="button" class="btn text-[11px] flex items-center gap-1" style="padding:.3rem .6rem" ${ui.viewBusy?'disabled':''} onclick="refreshActiveViewer()">${ic('refresh',12)}<span>${ui.viewBusy?'Cek…':'Perbarui'}</span></button><button type="button" class="btn text-[11px] flex items-center gap-1" style="padding:.3rem .6rem" onclick="exitViewerMode()">${ic('logout',12)}<span>Keluar</span></button></div>`;
+  }else{
+    vb.innerHTML=`<div class="flex items-center gap-2 min-w-0"><span style="color:var(--pri);flex:none">${ic('users',16)}</span><div class="min-w-0"><p class="font-extrabold">Mode Penonton · Hanya Lihat</p><p class="mu text-[11px]">Data per ${shortDate(ui.viewGen)}, ${timeStr(ui.viewGen)} · Kode cek <b class="num">${esc(ui.viewCode)}</b></p></div></div><div class="flex gap-1.5"><button type="button" class="btn text-[11px]" style="padding:.3rem .6rem" onclick="openViewerModal()">Muat baru</button><button type="button" class="btn text-[11px] flex items-center gap-1" style="padding:.3rem .6rem" onclick="exitViewerMode()">${ic('logout',12)}<span>Keluar</span></button></div>`;
+  }
+}
+function enterViewerMode(parsed,opts={}){
+  const isBg=!!opts.bg;
   if(!isView())ui.realS=S;
-  clearBadgeToast();clearPrintArea();
+  if(!isBg){
+    clearBadgeToast();clearPrintArea();
+    ui.mgrUnlocked=false;ui.fp='all';ui.tp='all';ui.chSel=null;
+  }
   S=parsed.state;
   ui.viewOnly=true;ui.viewGen=parsed.gen;ui.viewCode=parsed.code;ui.viewTrunc=parsed.trunc;
-  ui.mgrUnlocked=false;ui.fp='all';ui.tp='all';ui.chSel=null;
-  closeM();enterTab(1);render();
-  toast('Masuk Mode Penonton (Hanya Lihat)');
+  if(opts.gistId){
+    ui.viewGistId=opts.gistId;
+    if(opts.etag!==undefined)ui.viewEtag=opts.etag;
+    if(opts.rawBase)ui.viewRawBase=opts.rawBase;
+    ui.viewCheckedAt=opts.checkedAt||Date.now();
+    ui.viewOffline=!!opts.offline;
+    startViewerPoll();
+  }else{
+    ui.viewGistId='';ui.viewEtag='';ui.viewRawBase='';ui.viewCheckedAt=0;ui.viewOffline=false;
+    stopViewerPoll();
+  }
+  if(!isBg){
+    closeM();enterTab(1);render();
+    if(opts.gistId&&!opts.keepUrl){
+      try{history.replaceState(null,'','#gist='+opts.gistId)}catch(e){}
+    }
+    if(!opts.silent){
+      toast(opts.offline?'Offline · menampilkan data tersimpan':opts.gistId?'Mode Penonton aktif (otomatis terbarui)':'Masuk Mode Penonton (Hanya Lihat)');
+    }
+  }else{
+    render();
+    if(opts.changed)toast('Data tabungan diperbarui');
+  }
 }
 function exitViewerMode(){
   if(!isView())return;
+  const hadGist=!!ui.viewGistId;
   const doExit=()=>{
-    clearPrintArea();
-    ui.viewOnly=false;ui.viewGen=0;ui.viewCode='';ui.viewTrunc=false;ui.chSel=null;
+    stopViewerPoll();clearPrintArea();clearGV();
+    ui.viewOnly=false;ui.viewGen=0;ui.viewCode='';ui.viewTrunc=false;
+    ui.viewGistId='';ui.viewEtag='';ui.viewRawBase='';ui.viewCheckedAt=0;ui.viewOffline=false;ui.viewBusy=false;
+    ui.chSel=null;
     if(ui.realS){S=ui.realS;ui.realS=null}else load();
     try{
-      if(/lihat=/i.test(location.search))history.replaceState(null,'',location.pathname);
-      else if(/lihat=/i.test(location.hash))history.replaceState(null,'',location.pathname+location.search);
+      if(/(lihat|gist)=/i.test(location.search+location.hash)){
+        const u=new URL(location.href);
+        u.searchParams.delete('lihat');u.searchParams.delete('gist');u.hash='';
+        history.replaceState(null,'',u.pathname+u.search);
+      }
     }catch(e){}
     catchUp();enterTab(1);render();
     toast('Keluar dari Mode Penonton');
   };
-  if(ui.realS&&ui.realS.pk&&ui.realS.pk.length){doExit();return}
-  modal('Keluar dari Mode Penonton?',`<p class="text-sm">Kamu akan kembali ke tampilan tabungan lokal di perangkat ini. Untuk melihat data ini lagi, buka ulang link invite atau kode pantaunya.</p>`,doExit,'Ya, keluar');
+  if((ui.realS&&ui.realS.pk&&ui.realS.pk.length)||(GC&&GC.token)){doExit();return}
+  modal('Keluar dari Mode Penonton?',`<p class="text-sm">Kamu akan kembali ke tampilan tabungan lokal di perangkat ini. Untuk melihat data ini lagi, buka ulang ${hadGist?'link pantau Gist-nya':'link invite atau kode pantaunya'}.</p>`,doExit,'Ya, keluar');
+}
+
+function gistDaysOpts(val){
+  return [[-1,'Semua riwayat'],[90,'90 hari terakhir (lebih ringkas)'],[30,'30 hari terakhir (ringkas)'],[0,'Ringkasan saldo saja (paling singkat)']].map(o=>`<option value="${o[0]}"${Number(val)===o[0]?' selected':''}>${o[1]}</option>`).join('');
+}
+function gistStatusHtml(){
+  const st=ui.gistSyncing?['Menyinkronkan…','var(--am)','rgba(180,83,9,.14)']
+    :GC.lastErr?['Gagal sinkron','var(--bad)','rgba(192,57,43,.14)']
+    :GC.pending?['Menunggu internet','var(--am)','rgba(180,83,9,.14)']
+    :GC.auto?['Aktif · Otomatis','var(--ok)','rgba(11,122,85,.14)']
+    :['Aktif · Manual','var(--pri)','var(--card)'];
+  const lastTxt=GC.lastSync?`${shortDate(GC.lastSync)}, ${timeStr(GC.lastSync)}`:'Belum pernah';
+  return `<div class="tile space-y-1 text-xs">
+    <div class="flex items-center justify-between gap-2">
+      <span class="font-extrabold flex items-center gap-1.5">${ic('cloud',15)}<span>GitHub Gist terhubung</span></span>
+      <span class="pill" style="background:${st[2]};color:${st[1]}">${st[0]}</span>
+    </div>
+    <p class="mu">Sinkron terakhir: <b>${lastTxt}</b>${GC.lastCode?` · Kode <b class="num">${esc(GC.lastCode)}</b>`:''}</p>
+    <p class="mu break-all">ID Gist: <b class="num">${esc(GC.gistId)}</b> · <a href="https://gist.github.com/${encodeURIComponent(GC.gistId)}" target="_blank" rel="noopener" class="lnk">Kelola</a></p>
+    ${GC.lastErr?`<p style="color:var(--bad)" class="pt-0.5">${esc(GC.lastErr)}</p>`:''}
+  </div>`;
+}
+function updateGistStatusUI(){
+  const el=$('vwGistStatus');if(el)el.innerHTML=gistStatusHtml();
+  const sb=$('vwSyncBtn');
+  if(sb){sb.disabled=!!ui.gistSyncing;sb.innerHTML=`${ic('refresh',14)}<span>${ui.gistSyncing?'Menyinkronkan…':'Sinkron sekarang'}</span>`}
+}
+function updateGistViewerModalUI(){
+  const el=$('vwLiveMeta');
+  if(el&&isView()&&ui.viewGistId){
+    el.innerHTML=`<p class="font-extrabold flex items-center justify-between gap-2"><span>Mode Penonton · Live Gist</span><span class="pill" style="background:${ui.viewOffline?'rgba(180,83,9,.14)':'rgba(11,122,85,.14)'};color:${ui.viewOffline?'var(--am)':'var(--ok)'}">${ui.viewBusy?'Memeriksa…':ui.viewOffline?'Offline':'Otomatis'}</span></p>
+    <p class="text-xs mu">Data per <b>${shortDate(ui.viewGen)}, ${timeStr(ui.viewGen)}</b></p>
+    ${ui.viewCheckedAt?`<p class="text-xs mu">Terakhir dicek: <b>${timeStr(ui.viewCheckedAt)}</b> (auto-cek tiap 30 detik)</p>`:''}
+    <p class="text-xs mu">Kode verifikasi: <b class="num">${esc(ui.viewCode)}</b></p>
+    <p class="text-xs mu pt-1">Data hanya bisa dilihat dan akan ikut terbarui otomatis setiap kali pengelola mencatat transaksi baru.</p>`;
+  }
+  const rb=$('vwRefBtn');
+  if(rb){rb.disabled=!!ui.viewBusy;rb.innerHTML=`${ic('refresh',15)}<span>${ui.viewBusy?'Memeriksa…':'Perbarui sekarang'}</span>`}
+}
+function copyGistShare(kind){
+  const id=isView()?ui.viewGistId:GC.gistId;
+  if(!id)return;
+  if(kind==='link'){
+    const isWeb=/^https?:$/i.test(location.protocol);
+    safeCopy(gistShareUrl(id));
+    toast(isWeb?'Link pantau tetap disalin':'Link lokal disalin · buka lewat GitHub Pages agar bisa diklik orang lain',3200);
+  }else{
+    safeCopy(id);
+    toast('ID Gist disalin');
+  }
+}
+async function previewGistViewer(){
+  if(!GC.gistId)return;
+  const err=$('err');
+  if(err){err.style.color='var(--mu)';err.textContent='Membuka pratinjau live Gist…'}
+  try{
+    if(GC.pending&&navigator.onLine)await syncGistNow(false);
+    await loadGistViewer(GC.gistId,{force:true,fromModal:true});
+  }catch(e){
+    if(err){err.style.color='var(--bad)';err.textContent=e&&e.message?e.message:'Gagal membuka pratinjau.'}
+  }
 }
 async function refreshViewerShare(){
   const sel=$('vwDays'),info=$('vwMeta'),box=$('vwCodeBox');
@@ -1870,7 +2283,7 @@ async function copyViewerShare(kind){
   const r=ui.vwCache;if(!r)return;
   if(kind==='link'){
     safeCopy(r.url);
-    toast(r.isWeb?'Link invite disalin':'Link lokal disalin · unggah ke web agar bisa diklik orang lain',3200);
+    toast(r.isWeb?'Link offline disalin':'Link lokal disalin · unggah ke web agar bisa diklik orang lain',3200);
   }else{
     safeCopy(r.token);
     toast('Kode pantau disalin');
@@ -1889,15 +2302,27 @@ async function previewViewer(){
 async function loadViewerFromText(){
   const inp=$('vwIn'),err=$('err');
   if(!inp)return;
-  try{const parsed=await parseViewerInput(inp.value);enterViewerMode(parsed)}
-  catch(e){if(err)err.textContent=e.message||'Link atau kode pantau tidak valid.'}
+  const raw=inp.value.trim();
+  if(!raw){if(err){err.style.color='var(--bad)';err.textContent='Tempel link tetap (#gist=...), ID Gist, atau kode pantau terlebih dahulu.'}return}
+  const gid=extractGistId(raw);
+  if(gid){
+    const btn=$('vwLoadBtn');
+    if(btn){btn.disabled=true;btn.textContent='Memuat…'}
+    if(err){err.style.color='var(--mu)';err.textContent='Mengambil data dari GitHub Gist…'}
+    try{await loadGistViewer(gid,{force:true,fromModal:true})}
+    catch(e){if(err){err.style.color='var(--bad)';err.textContent=e&&e.message?e.message:'Gagal memuat data Gist.'}}
+    finally{if(btn&&$('vwLoadBtn')===btn){btn.disabled=false;btn.textContent='Buka tampilan pantau'}}
+    return;
+  }
+  try{const parsed=await parseViewerInput(raw);enterViewerMode(parsed)}
+  catch(e){if(err){err.style.color='var(--bad)';err.textContent=e.message||'Link atau kode pantau tidak valid.'}}
 }
 function loadViewerFromFile(el){
   const f=el.files[0];if(!f)return;
   const r=new FileReader();
   r.onload=async()=>{
     try{const parsed=await parseViewerInput(r.result);enterViewerMode(parsed)}
-    catch(e){const err=$('err');if(err)err.textContent=e.message||'File pantau tidak valid.';else toast('File pantau tidak valid')}
+    catch(e){const err=$('err');if(err){err.style.color='var(--bad)';err.textContent=e.message||'File pantau tidak valid.'}else toast('File pantau tidak valid')}
     el.value='';
   };
   r.readAsText(f);
@@ -1905,59 +2330,142 @@ function loadViewerFromFile(el){
 function openViewerModal(){
   ui.vwCache=null;
   const isWeb=/^https?:$/i.test(location.protocol);
-  const shareSec=isView()
-    ?`<div class="tile text-sm space-y-1">
-        <p class="font-extrabold">Sedang dalam Mode Penonton</p>
-        <p class="text-xs mu">Data per <b>${shortDate(ui.viewGen)}, ${timeStr(ui.viewGen)}</b></p>
-        <p class="text-xs mu">Kode verifikasi: <b class="num">${esc(ui.viewCode)}</b></p>
-        <p class="text-xs mu pt-1">Semua angka hanya bisa dilihat dan sudah diperiksa keutuhannya. Data asli tidak dapat diubah dari tampilan ini.</p>
-      </div>
-      <button type="button" class="btn w-full flex items-center justify-center gap-2" onclick="closeM();exitViewerMode()">${ic('logout',16)}<span>Keluar dari Mode Penonton</span></button>`
-    :`<div class="space-y-2.5">
-        <p class="text-xs mu leading-relaxed">Bagikan link invite atau kode pantau agar penabung dapat melihat semua kantong, riwayat, grafik, dan rapor secara transparan tanpa bisa mengubah data. PIN dan pencairan pengelola otomatis disembunyikan.</p>
-        <label class="block text-xs"><span class="mu">Cakupan riwayat transaksi</span>
-          <select id="vwDays" class="inp mt-1 text-sm" onchange="refreshViewerShare()">
-            <option value="-1">Semua riwayat</option>
-            <option value="90">90 hari terakhir (lebih ringkas)</option>
-            <option value="30">30 hari terakhir (ringkas)</option>
-            <option value="0">Ringkasan saldo saja (paling singkat)</option>
-          </select>
-        </label>
-        <p id="vwMeta" class="text-[11px] mu">Menyiapkan data pantau…</p>
-        <textarea id="vwCodeBox" class="inp text-xs" rows="3" readonly onclick="this.select()"></textarea>
-        ${isWeb?'':'<p class="text-[11px] p-2 rounded-lg" style="background:var(--in);color:var(--am)">File sedang dibuka langsung dari perangkat. Link invite baru bisa diklik orang lain jika file sudah diunggah ke web. Untuk offline, bagikan <b>Kode pantau</b> atau <b>File pantau</b>.</p>'}
+  let shareSec='';
+  if(isView()){
+    shareSec=ui.viewGistId
+      ?`<div id="vwLiveMeta" class="tile text-sm space-y-1"></div>
         <div class="grid grid-cols-2 gap-2">
-          <button type="button" class="btn pri text-xs flex items-center justify-center gap-1.5" onclick="copyViewerShare('link')">${ic('share',14)}<span>Salin link invite</span></button>
-          <button type="button" class="btn text-xs flex items-center justify-center gap-1.5" onclick="copyViewerShare('code')">${ic('copy',14)}<span>Salin kode pantau</span></button>
+          <button id="vwRefBtn" type="button" class="btn pri text-xs flex items-center justify-center gap-1.5" onclick="refreshActiveViewer()">${ic('refresh',15)}<span>Perbarui sekarang</span></button>
+          <button type="button" class="btn text-xs flex items-center justify-center gap-1.5" onclick="copyGistShare('link')">${ic('share',14)}<span>Salin link tetap</span></button>
         </div>
-        <div class="grid grid-cols-2 gap-2">
-          <button type="button" class="btn text-xs" onclick="dlViewerFile()">Unduh file pantau</button>
-          <button type="button" class="btn text-xs" onclick="previewViewer()">Pratinjau penonton</button>
+        <button type="button" class="btn w-full flex items-center justify-center gap-2" onclick="closeM();exitViewerMode()">${ic('logout',16)}<span>Keluar dari Mode Penonton</span></button>`
+      :`<div class="tile text-sm space-y-1">
+          <p class="font-extrabold">Sedang dalam Mode Penonton</p>
+          <p class="text-xs mu">Data per <b>${shortDate(ui.viewGen)}, ${timeStr(ui.viewGen)}</b></p>
+          <p class="text-xs mu">Kode verifikasi: <b class="num">${esc(ui.viewCode)}</b></p>
+          <p class="text-xs mu pt-1">Semua angka hanya bisa dilihat dan sudah diperiksa keutuhannya. Data asli tidak dapat diubah dari tampilan ini.</p>
         </div>
-        <p class="text-[11px] mu">Catatan: Karena aplikasi bekerja tanpa server, bagikan ulang link/kode baru setiap kali ada perubahan saldo.</p>
-      </div>`;
+        <button type="button" class="btn w-full flex items-center justify-center gap-2" onclick="closeM();exitViewerMode()">${ic('logout',16)}<span>Keluar dari Mode Penonton</span></button>`;
+  }else{
+    const gistSec=(GC.token&&GC.gistId)
+      ?`<div class="space-y-2.5">
+          <div id="vwGistStatus">${gistStatusHtml()}</div>
+          <label class="block text-xs"><span class="mu">Link pantau tetap (bagikan sekali saja ke penabung)</span>
+            <textarea class="inp text-xs mt-1" rows="2" readonly onclick="this.select()">${esc(gistShareUrl(GC.gistId))}</textarea>
+          </label>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" class="btn pri text-xs flex items-center justify-center gap-1.5" onclick="copyGistShare('link')">${ic('share',14)}<span>Salin link tetap</span></button>
+            <button id="vwSyncBtn" type="button" class="btn text-xs flex items-center justify-center gap-1.5" onclick="syncGistNow(true)">${ic('refresh',14)}<span>Sinkron sekarang</span></button>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" class="btn text-xs flex items-center justify-center gap-1.5" onclick="copyGistShare('id')">${ic('copy',14)}<span>Salin ID Gist</span></button>
+            <button type="button" class="btn text-xs" onclick="previewGistViewer()">Pratinjau penonton</button>
+          </div>
+          <details class="pt-1">
+            <summary class="text-xs font-bold cursor-pointer mu">Pengaturan sinkronisasi Gist</summary>
+            <div class="space-y-2 mt-2">
+              <label class="block text-xs"><span class="mu">Cakupan riwayat transaksi</span>
+                <select id="vwGistDays" class="inp mt-1 text-sm" onchange="updateGistPrefs()">${gistDaysOpts(GC.days)}</select>
+              </label>
+              <label class="sw-box">
+                <div><p class="text-xs font-bold">Sinkron otomatis saat data berubah</p><p class="text-[11px] mu">Setiap setor, tarik, transfer, atau bunga cair langsung memperbarui link penonton.</p></div>
+                <input id="vwGistAuto" type="checkbox"${GC.auto?' checked':''} onchange="updateGistPrefs()">
+              </label>
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" class="btn text-xs" onclick="changeGistToken()">Ganti token</button>
+                <button type="button" class="btn bad text-xs" onclick="disconnectGist()">Putuskan Gist</button>
+              </div>
+            </div>
+          </details>
+        </div>`
+      :`<div class="space-y-2.5">
+          <div class="flex items-center gap-2"><span style="color:var(--pri)">${ic('cloud',18)}</span><b class="text-sm">Link Pantau Otomatis (GitHub Gist)</b></div>
+          <p class="text-xs mu leading-relaxed">Buat <b>satu link tetap</b>. Setiap ada perubahan saldo atau riwayat, tampilan penonton otomatis ikut terbarui tanpa perlu meminta link baru. PIN dan pencairan pengelola tetap disembunyikan.</p>
+          <details class="tile text-xs">
+            <summary class="font-bold cursor-pointer">Cara buat Token GitHub (sekali saja)</summary>
+            <ol class="list-decimal pl-4 mt-2 space-y-1 mu">
+              <li>Buka <a href="https://github.com/settings/tokens/new?scopes=gist&description=Tabungan+Bunga+Harian" target="_blank" rel="noopener" class="lnk">halaman buat Token GitHub</a> (login jika diminta).</li>
+              <li>Atur <b>Expiration</b> ke <b>No expiration</b> agar tidak perlu sering ganti.</li>
+              <li>Pastikan hanya kotak <b>gist</b> yang tercentang.</li>
+              <li>Gulir ke bawah, tekan <b>Generate token</b>, lalu salin dan tempel di bawah ini.</li>
+            </ol>
+          </details>
+          <label class="block text-xs"><span class="mu">Token GitHub (disimpan lokal di perangkat ini saja)</span>
+            <div class="relative mt-1">
+              <input id="vwGistTok" type="password" autocomplete="off" class="inp text-xs" style="padding-right:2.6rem" placeholder="ghp_... atau github_pat_...">
+              <button type="button" class="btn ib" style="position:absolute;right:.3rem;top:50%;transform:translateY(-50%);border:0;background:transparent" onclick="togglePinVis('vwGistTok',this)" aria-label="Tampilkan token">${ic('eye',16)}</button>
+            </div>
+          </label>
+          <label class="block text-xs"><span class="mu">Cakupan riwayat transaksi</span>
+            <select id="vwGistDays" class="inp mt-1 text-sm">${gistDaysOpts(GC.days)}</select>
+          </label>
+          <label class="sw-box">
+            <div><p class="text-xs font-bold">Sinkron otomatis saat data berubah</p><p class="text-[11px] mu">Perbarui Gist otomatis setiap kali saldo atau riwayat berubah.</p></div>
+            <input id="vwGistAuto" type="checkbox" checked>
+          </label>
+          <details>
+            <summary class="text-[11px] font-bold cursor-pointer mu">Sudah punya link/ID Gist lama? (opsional)</summary>
+            <input id="vwGistIdIn" class="inp text-xs mt-1.5" placeholder="Kosongkan untuk buat baru, atau tempel ID/URL Gist lama">
+          </details>
+          <button id="vwConnBtn" type="button" class="btn pri w-full text-xs" onclick="connectGist()">Buat &amp; Aktifkan Link Otomatis</button>
+          <p class="text-[11px] mu">Token tidak pernah dibagikan ke penonton dan tidak ikut tersimpan saat ekspor/backup data.</p>
+        </div>`;
+    const offSec=`<details class="pt-3 border-t" style="border-color:var(--ln)" ontoggle="if(this.open)refreshViewerShare()">
+        <summary class="text-xs font-bold cursor-pointer">Bagikan manual / offline (tanpa GitHub Gist)</summary>
+        <div class="space-y-2 mt-2.5">
+          <label class="block text-xs"><span class="mu">Cakupan riwayat transaksi</span>
+            <select id="vwDays" class="inp mt-1 text-sm" onchange="refreshViewerShare()">${gistDaysOpts(-1)}</select>
+          </label>
+          <p id="vwMeta" class="text-[11px] mu">Menyiapkan data pantau…</p>
+          <textarea id="vwCodeBox" class="inp text-xs" rows="3" readonly onclick="this.select()"></textarea>
+          ${isWeb?'':'<p class="text-[11px] p-2 rounded-lg" style="background:var(--in);color:var(--am)">File dibuka langsung dari perangkat. Untuk offline, bagikan <b>Kode pantau</b> atau <b>File pantau</b>.</p>'}
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" class="btn pri text-xs flex items-center justify-center gap-1.5" onclick="copyViewerShare('link')">${ic('share',14)}<span>Salin link offline</span></button>
+            <button type="button" class="btn text-xs flex items-center justify-center gap-1.5" onclick="copyViewerShare('code')">${ic('copy',14)}<span>Salin kode pantau</span></button>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" class="btn text-xs" onclick="dlViewerFile()">Unduh file pantau</button>
+            <button type="button" class="btn text-xs" onclick="previewViewer()">Pratinjau offline</button>
+          </div>
+        </div>
+      </details>`;
+    shareSec=gistSec+offSec;
+  }
   const joinSec=`<div class="pt-3 border-t space-y-2" style="border-color:var(--ln)">
-      <p class="font-bold text-sm">${isView()?'Muat pembaruan data pantau':'Buka sebagai penonton'}</p>
-      <textarea id="vwIn" class="inp text-xs" rows="3" placeholder="Tempel link invite (#lihat=...) atau kode pantau (TBV1...)"></textarea>
+      <p class="font-bold text-sm">${isView()?'Ganti atau muat sumber pantau lain':'Buka sebagai penonton'}</p>
+      <textarea id="vwIn" class="inp text-xs" rows="2" placeholder="Tempel link tetap (#gist=...), ID Gist, atau kode offline (TBV1...)"></textarea>
       <div class="grid grid-cols-2 gap-2">
-        <button type="button" class="btn pri text-xs" onclick="loadViewerFromText()">Buka tampilan pantau</button>
+        <button id="vwLoadBtn" type="button" class="btn pri text-xs" onclick="loadViewerFromText()">Buka tampilan pantau</button>
         <label class="btn text-xs text-center cursor-pointer">Pilih file pantau<input type="file" accept=".json,application/json" class="hidden" onchange="loadViewerFromFile(this)"></label>
       </div>
     </div>`;
   modal('Mode Penonton',shareSec+joinSec);
-  if(!isView())refreshViewerShare();
+  if(isView()&&ui.viewGistId)updateGistViewerModalUI();
+  else if(!isView()&&GC.token&&GC.gistId)updateGistStatusUI();
 }
-async function checkViewerHash(){
+async function checkViewerHash(fromHashChange=false){
   const h=location.hash||'',q=location.search||'';
-  if(!/[#?&]lihat=/i.test(h+q))return false;
-  try{
-    const parsed=await parseViewerInput(h.includes('lihat=')?h:q);
-    enterViewerMode(parsed);
+  const gid=extractGistId(h)||extractGistId(q);
+  if(gid){
+    if(fromHashChange&&isView()&&ui.viewGistId===gid)return true;
+    await loadGistViewer(gid,{force:true,initial:true});
     return true;
-  }catch(e){
-    toast(e.message||'Link invite tidak valid atau rusak',3500);
-    return false;
   }
+  if(/[#?&]lihat=/i.test(h+q)){
+    try{
+      const parsed=await parseViewerInput(h.includes('lihat=')?h:q);
+      enterViewerMode(parsed);
+      return true;
+    }catch(e){
+      toast(e.message||'Link invite tidak valid atau rusak',3500);
+      return false;
+    }
+  }
+  if(!fromHashChange&&!isView()&&GV&&GV.auto&&GV.id&&!GC.token&&!S.pk.length){
+    await loadGistViewer(GV.id,{force:true,initial:true,fromSaved:true});
+    return true;
+  }
+  return false;
 }
 
 function tick(){
@@ -1969,9 +2477,17 @@ function tick(){
 }
 load();document.querySelectorAll('[data-i]').forEach(e=>e.innerHTML=ic(e.dataset.i,+e.dataset.s||18));applyTheme();catchUp();evalAllBadges({silent:true,backfill:false});save();render();enterTab(1);tick();checkViewerHash();
 setInterval(tick,1000);
-window.addEventListener('hashchange',()=>{checkViewerHash()});
+window.addEventListener('hashchange',()=>{checkViewerHash(true)});
+window.addEventListener('online',()=>{
+  if(isView()&&ui.viewGistId)loadGistViewer(ui.viewGistId,{bg:true});
+  else if(!isView()&&GC.token&&GC.gistId&&GC.auto&&GC.pending)scheduleGistSync(600);
+});
+window.addEventListener('offline',()=>{
+  if(isView()&&ui.viewGistId){ui.viewOffline=true;renderViewBar();updateGistViewerModalUI()}
+});
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){if(ui.mgrUnlocked){ui.mgrUnlocked=false;if(ui.v===4)enterTab(1)}}
-  else if(!isView()){tick();if(evalAllBadges().length)render()}
+  else if(isView()){if(ui.viewGistId&&navigator.onLine)loadGistViewer(ui.viewGistId,{bg:true})}
+  else{tick();if(evalAllBadges().length)render();if(GC.token&&GC.gistId&&GC.auto&&GC.pending&&navigator.onLine)scheduleGistSync(400)}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('mg'))closeMath();else if($('ai'))closeAI();else if(!$('modal').classList.contains('hidden'))closeM()}});
