@@ -1,5 +1,5 @@
 const K='tabungan_bunga_v1';
-let S,ui={v:1,fp:'all',tp:'all',r2:'w',n2:{m:'m',c:0},chSel:null,mgrUnlocked:false,pinFail:0,pinLockUntil:0,badgeQ:[],badgeT:null,toastUntil:0,viewOnly:false,viewGen:0,viewCode:'',viewTrunc:false,viewGistId:'',viewEtag:'',viewRawBase:'',viewCheckedAt:0,viewOffline:false,viewLoading:false,viewIsPreview:false,gistSyncing:false,gistRequeue:false,gistErr:'',gistTimer:null,viewPollTimer:null,repPid:null,repDef:false,repSelKey:'',repLastKey:'',repCycleKey:'',printPid:null,printYm:'',realS:null,mg:null};
+let S,ui={v:1,fp:'all',tp:'all',r2:'w',n2:{m:'m',c:0},chSel:null,mgrUnlocked:false,pinFail:0,pinLockUntil:0,badgeQ:[],badgeT:null,toastUntil:0,viewOnly:false,viewGen:0,viewCode:'',viewTrunc:false,viewGistId:'',viewEtag:'',viewRawBase:'',viewCheckedAt:0,viewOffline:false,viewLoading:false,viewIsPreview:false,gistSyncing:false,gistRequeue:false,gistErr:'',gistTimer:null,viewPollTimer:null,repPid:null,repDef:false,repSelKey:'',repLastKey:'',repCycleKey:'',printPid:null,printYm:'',debtTab:'all',debtView:'list',debtType:'hutang',debtEditId:null,daQ:[],daIdx:0,daCurId:null,daTimer:null,daEndAt:0,daCanceled:false,debtLastDay:'',realS:null,mg:null};
 const isView=()=>!!ui.viewOnly;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -68,13 +68,14 @@ function withdrawPinMode(p){
   return null;
 }
 
-const def=()=>({set:{rate:0,tax:10,h:1,m:0,round:true},sec:{mgrHash:null,mgrHint:'',salt:'',wdPinAll:false},pk:[],mgr:0,mgrV:0,mgrArchTot:0,mgrArchOut:0,mgrW:[],hist:[],last:null,off:0,nid:1,game:{v:2,pk:{}}});
+const def=()=>({set:{rate:0,tax:10,h:1,m:0,round:true},sec:{mgrHash:null,mgrHint:'',salt:'',wdPinAll:false},pk:[],mgr:0,mgrV:0,mgrArchTot:0,mgrArchOut:0,mgrW:[],hist:[],debts:[],ndid:1,last:null,off:0,nid:1,game:{v:2,pk:{}}});
 const hasValidGame=d=>!!(d&&d.game&&typeof d.game==='object'&&!Array.isArray(d.game)&&d.game.pk&&typeof d.game.pk==='object'&&!Array.isArray(d.game.pk));
 
 function migrateAll(doBackfill=false){
   S.set=Object.assign({rate:0,tax:10,h:1,m:0,round:true},S.set||{});
   S.sec=Object.assign({mgrHash:null,mgrHint:'',salt:'',wdPinAll:false},S.sec||{});
   S.mgrW=Array.isArray(S.mgrW)?S.mgrW:[];
+  if(typeof migrateDebts==='function')migrateDebts();
   S.pk.forEach(p=>{if(!p.pinMode)p.pinMode='global';if(p.pinHash===undefined)p.pinHash=null});
   if(S.mgrV===2){
     S.pk.forEach(p=>{if(p.mgrTot==null)p.mgrTot=0;if(p.mgrOut==null)p.mgrOut=0});
@@ -330,7 +331,7 @@ function render(){
         <button class="btn flex-1 flex items-center justify-center gap-1.5" onclick="money(${p.id},-1)">${pinM?ic('lock',14):''}<span>Tarik</span></button>
       </div>`}
     </div>`}).join(''):`<div class="card p-6 text-center sm:col-span-2 lg:col-span-3"><p class="font-bold">Belum ada tabungan</p><p class="mu text-sm mt-1">${vw?'Belum ada kantong tabungan pada data yang dibagikan.':'Tekan “+ Kantong”, beri nama, lalu mulai menyetor.'}</p></div>`;
-  renderTx();renderFin();renderExtra();
+  renderTx();renderFin();renderExtra();if($('debtM')&&ui.debtView==='list'&&!isView())renderDebtsList();
 }
 
 const MN=d=>d.toLocaleDateString('id-ID',{month:'long',year:'numeric'});
@@ -585,7 +586,7 @@ function dlCsv(){const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"',L=['
   dl('riwayat-tabungan-'+dayKey(vnow())+'.csv','\ufeff'+L.join('\n'),'text/csv')}
 function upJson(el){if(isView()){el.value='';return}const f=el.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d||!d.set||!Array.isArray(d.pk)||!Array.isArray(d.hist))throw 0;const hadGame=hasValidGame(d);clearBadgeToast();S=Object.assign(def(),d);if(S.last==null)S.last=prevB(vnow());migrateAll(!hadGame);ui.mgrUnlocked=false;catchUp();evalAllBadges({silent:true,backfill:false});save();closeM();if(ui.v===4)enterTab(1);render();toast('Backup dipulihkan')}catch(e){toast('File backup tidak valid')}el.value=''};r.readAsText(f)}
 
-const IC={home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',wallet:'<path d="M3 7a2 2 0 0 1 2-2h13v4"/><path d="M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2z"/><circle cx="16.5" cy="14.5" r="1"/>',chart:'<path d="M3 3v18h18"/><path d="M7 15v3M12 10v8M17 6v12"/>',brief:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/>',gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/>',moon:'<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',eye:'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',eyeoff:'<path d="M3 3l18 18"/><path d="M10.6 6.1A9.9 9.9 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6C3.9 8.3 2 12 2 12s3.6 7 10 7c1.6 0 3-.4 4.2-1"/>',edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',swap:'<path d="M17 4l4 4-4 4M21 8H7M7 20l-4-4 4-4M3 16h14"/>',plus:'<path d="M12 5v14M5 12h14"/>',menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',chat:'<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M9 11h.01M12 11h.01M15 11h.01"/>',x:'<path d="M18 6 6 18M6 6l12 12"/>',award:'<circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/>',doc:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/>',print:'<path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',copy:'<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',check:'<path d="M20 6 9 17l-5-5"/>',star:'<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',flame:'<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',coin:'<circle cx="12" cy="12" r="9"/><path d="M12 7v10M15 9.5c0-1-1.3-1.5-3-1.5s-3 .5-3 1.5 1.3 1.5 3 1.5 3 .5 3 1.5-1.3 1.5-3 1.5-3-.5-3-1.5"/>',back:'<path d="m15 18-6-6 6-6"/>',game:'<rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/><path d="M7 5.5v3M5.5 7h3M15.5 7h3M5.7 15.7l2.6 2.6M8.3 15.7l-2.6 2.6M15.5 16h3M15.5 18h3"/>',heart:'<path d="M3 12h4l2.5-7 5 14L17 12h4"/>',calc:'<rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="11" x2="8.01" y2="11"/><line x1="12" y1="11" x2="12.01" y2="11"/><line x1="16" y1="11" x2="16.01" y2="11"/><line x1="8" y1="15" x2="8.01" y2="15"/><line x1="12" y1="15" x2="12.01" y2="15"/><line x1="16" y1="15" x2="16.01" y2="15"/><line x1="8" y1="19" x2="12" y2="19"/><line x1="16" y1="19" x2="16.01" y2="19"/>',users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',share:'<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>',logout:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>',refresh:'<path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/>',cloud:'<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9z"/>'};
+const IC={home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',wallet:'<path d="M3 7a2 2 0 0 1 2-2h13v4"/><path d="M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2z"/><circle cx="16.5" cy="14.5" r="1"/>',chart:'<path d="M3 3v18h18"/><path d="M7 15v3M12 10v8M17 6v12"/>',brief:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/>',gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/>',moon:'<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',eye:'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',eyeoff:'<path d="M3 3l18 18"/><path d="M10.6 6.1A9.9 9.9 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6C3.9 8.3 2 12 2 12s3.6 7 10 7c1.6 0 3-.4 4.2-1"/>',edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',swap:'<path d="M17 4l4 4-4 4M21 8H7M7 20l-4-4 4-4M3 16h14"/>',plus:'<path d="M12 5v14M5 12h14"/>',menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',chat:'<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M9 11h.01M12 11h.01M15 11h.01"/>',x:'<path d="M18 6 6 18M6 6l12 12"/>',award:'<circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/>',doc:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/>',print:'<path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',copy:'<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',check:'<path d="M20 6 9 17l-5-5"/>',star:'<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',flame:'<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',coin:'<circle cx="12" cy="12" r="9"/><path d="M12 7v10M15 9.5c0-1-1.3-1.5-3-1.5s-3 .5-3 1.5 1.3 1.5 3 1.5 3 .5 3 1.5-1.3 1.5-3 1.5-3-.5-3-1.5"/>',back:'<path d="m15 18-6-6 6-6"/>',game:'<rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/><path d="M7 5.5v3M5.5 7h3M15.5 7h3M5.7 15.7l2.6 2.6M8.3 15.7l-2.6 2.6M15.5 16h3M15.5 18h3"/>',heart:'<path d="M3 12h4l2.5-7 5 14L17 12h4"/>',calc:'<rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="11" x2="8.01" y2="11"/><line x1="12" y1="11" x2="12.01" y2="11"/><line x1="16" y1="11" x2="16.01" y2="11"/><line x1="8" y1="15" x2="8.01" y2="15"/><line x1="12" y1="15" x2="12.01" y2="15"/><line x1="16" y1="15" x2="16.01" y2="15"/><line x1="8" y1="19" x2="12" y2="19"/><line x1="16" y1="19" x2="16.01" y2="19"/>',users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',share:'<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>',logout:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>',refresh:'<path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/>',cloud:'<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9z"/>',ledger:'<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1z"/><path d="M8 7h8M8 11h8M8 15h5"/>',alert:'<path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',phone:'<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>'};
 const ic=(n,s=20)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
 const NAV=[['Ringkasan','home'],['Kantong','wallet'],['Analitik','chart'],['Pengelola','brief']];
 function renderNav(){$('nav').innerHTML=NAV.map((x,i)=>{
@@ -779,14 +780,25 @@ function donut(){const tot=S.pk.reduce((a,p)=>a+p.bal,0),R=40,C=2*Math.PI*R,co=p
 const ABOUT='<p class="text-sm"><b>Mengapa aplikasi ini dibuat?</b></p><p class="text-sm">Aplikasi ini dibuat sebagai sarana edukasi agar adik-adik semangat menabung dan memahami cara kerja bunga serta investasi. Pengelola dana mendampingi, mencatat setoran dan penarikan, lalu menunjukkan bagaimana saldo bertumbuh lewat bunga majemuk harian.</p><p class="text-sm mu">Keuntungan pengelola berasal dari potongan pajak atau fee atas bunga, bukan dari saldo pokok.</p>';
 function about(){modal('Tentang aplikasi',ABOUT)}
 function lockInfo(){modal('Menu Pengelola belum aktif',`<p class="text-sm">Menu ini aktif setelah simulasi bunga dihidupkan. Keuntungan pengelola berasal dari potongan atas bunga, jadi saat bunga 0% belum ada keuntungan yang bisa dikelola.</p>${ABOUT}<button class="btn pri w-full" onclick="closeM();openSettings()">Atur bunga di Pengaturan</button>`)}
-function openMenu(){const it=(i,t,f,sub)=>`<button class="btn w-full flex items-center gap-3" style="text-align:left" onclick="closeM();${f}">${ic(i,18)}<span class="min-w-0"><span class="block">${t}</span>${sub?`<span class="block text-[11px] font-normal mu">${sub}</span>`:''}</span></button>`;
+function openMenu(){const it=(i,t,f,sub,badge='')=>`<button class="btn w-full flex items-center gap-3" style="text-align:left" onclick="closeM();${f}">${ic(i,18)}<span class="min-w-0 flex-1"><span class="flex items-center justify-between gap-2"><span>${t}</span>${badge}</span>${sub?`<span class="block text-[11px] font-normal mu">${sub}</span>`:''}</span></button>`;
+  let dbBtn='';
+  if(!isView()){
+    const ds=Array.isArray(S.debts)?S.debts:[];
+    const hCnt=ds.filter(d=>d.status!=='paid'&&d.type==='hutang').length;
+    const pCnt=ds.filter(d=>d.status!=='paid'&&d.type==='piutang').length;
+    const dueCnt=getDueDebts(true).length;
+    const dbLbl='<span style="color:var(--bad)">Hutang</span> &amp; <span style="color:var(--info)">Piutang</span>';
+    const dbSub=(hCnt||pCnt)?`${hCnt} hutang · ${pCnt} piutang aktif`:'Catat jadwal & pengingat jatuh tempo WA';
+    const dbBadge=dueCnt?`<span class="pill" style="background:var(--bad-bg);color:var(--bad)">${dueCnt} jatuh tempo</span>`:'';
+    dbBtn=it('ledger',dbLbl,'openDebts()',dbSub,dbBadge);
+  }
   const vwLbl=isView()?'Mode Penonton Live (aktif)':'Mode Penonton Live';
   const vwSub=isView()
     ?'Perbarui data, salin link tetap, atau keluar'
     :(GC&&GC.token&&GC.gistId)
       ?(ui.gistSyncing?'Menyinkronkan ke GitHub Gist…':ui.gistErr?'Gagal sinkron · ketuk untuk periksa':GC.pending?'Menunggu internet untuk sinkron…':GC.auto?'Aktif · otomatis sinkron via GitHub Gist':'Terhubung · sinkron manual ke GitHub Gist')
       :'Hubungkan GitHub Gist untuk pantau otomatis';
-  modal('Menu',`<div class="grid gap-2">${it('game','Game Matematika','openMath()','Asah hitung cepat: Mudah, Sedang, Sulit')}${it('cloud',vwLbl,'openViewerModal()',vwSub)}${it('chat','Kak Saku AI','openAI()','Pendamping menabung offline')}${it('info','Tentang aplikasi','about()')}</div>`)}
+  modal('Menu',`<div class="grid gap-2">${dbBtn}${it('game','Game Matematika','openMath()','Asah hitung cepat: Mudah, Sedang, Sulit')}${it('cloud',vwLbl,'openViewerModal()',vwSub)}${it('chat','Kak Saku AI','openAI()','Pendamping menabung offline')}${it('info','Tentang aplikasi','about()')}</div>`)}
 
 const QCH=['Evaluasi tabunganku','Kapan target tercapai?','Simulasi nabung 5rb/hari','Cek kebiasaanku','Apa itu bunga majemuk?'];
 function streakDays(){const lt=S.hist.filter(h=>h.type==='tarik').reduce((a,h)=>Math.max(a,h.ts),0),f0=S.hist.length?Math.min(...S.hist.map(h=>h.ts)):vnow();return Math.max(0,Math.floor((vnow()-(lt||f0))/864e5))}
@@ -1569,7 +1581,7 @@ function buildReportPrintHtml(p,r,g){
   const iconTxt=p.icon?`${esc(p.icon)} `:'';
   const rowsHtml=reportRows(r).map(x=>{
     const col=x[2]==='var(--ok)'?'#0B7A55':x[2]==='var(--bad)'?'#C0392B':x[2]==='var(--am)'?'#B45309':x[2]==='var(--pri)'?'#0B3D2E':'';
-    const lbl=x[0].replace(/^Bunga/,'Imbal hasil').replace(/^Perubahan bersih$/,'Keuntungan bersih');
+    const lbl=x[0].replace(/^Bunga\b/,'Imbal hasil').replace(/^Perubahan bersih$/,'Keuntungan bersih');
     return `<tr${x[3]?' class="pr-tot"':''}><td>${lbl}</td><td class="pr-num"${col?` style="color:${col}"`:''}>${x[1]}</td></tr>`;
   }).join('');
   let goalHtmlP='';
@@ -2279,7 +2291,7 @@ function copyGistShare(kind,customId){
 function enterViewerMode(parsed,meta={}){
   if(!isView())ui.realS=S;
   const firstEnter=!isView()||ui.viewGistId!==(meta.gistId||'');
-  clearBadgeToast();clearPrintArea();
+  clearBadgeToast();clearPrintArea();if(typeof closeDebtAlert==='function')closeDebtAlert();if(typeof closeDebts==='function')closeDebts();
   S=parsed.state;
   ui.viewOnly=true;
   ui.viewGen=parsed.gen;
@@ -2412,6 +2424,624 @@ async function checkViewerHash(){
   return false;
 }
 
+// Sistem Hutang (Merah) & Piutang (Biru) dengan Pop-up Jatuh Tempo & Auto-WhatsApp 5 Detik
+const WA_DUE_MSG='Sudah jatuh tempo, ayo bayar hutang';
+const WA_DUE_SEC=5;
+const isYmd=s=>/^\d{4}-\d{2}-\d{2}$/.test(String(s||''));
+function parseYmd(s){
+  if(!isYmd(s))return null;
+  const [y,m,d]=s.split('-').map(Number);
+  return new Date(y,m-1,d,0,0,0,0);
+}
+function fmtYmd(s){
+  const d=parseYmd(s);
+  return d?d.toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'}):'-';
+}
+function fmtYmdLong(s){
+  const d=parseYmd(s);
+  return d?d.toLocaleDateString('id-ID',{weekday:'short',day:'numeric',month:'short',year:'numeric'}):'-';
+}
+function diffYmd(fromYmd,toYmd){
+  const a=parseYmd(fromYmd),b=parseYmd(toYmd);
+  if(!a||!b)return 0;
+  return Math.round((b.getTime()-a.getTime())/86400000);
+}
+function normWa(raw){
+  let d=String(raw||'').replace(/\D/g,'');
+  if(!d)return'';
+  if(d.startsWith('0'))d='62'+d.slice(1);
+  else if(d.startsWith('8'))d='62'+d;
+  return d;
+}
+const waDueUrl=wa=>'https://wa.me/'+encodeURIComponent(wa)+'?text='+encodeURIComponent(WA_DUE_MSG);
+const getDebt=id=>(S&&Array.isArray(S.debts))?S.debts.find(x=>x.id===id):null;
+const debtRem=d=>!d||d.status==='paid'?0:Math.max(0,cleanZero((+d.amt||0)-(+d.paid||0)));
+
+function migrateDebts(){
+  if(!S||typeof S!=='object')return;
+  if(!Array.isArray(S.debts))S.debts=[];
+  let maxId=0;
+  const td=dayKey(Date.now()+(S.off||0));
+  const clean=[];
+  for(let i=0;i<S.debts.length;i++){
+    const x=S.debts[i];
+    if(!x||typeof x!=='object')continue;
+    const type=x.type==='piutang'?'piutang':'hutang';
+    const amt=+x.amt;
+    if(!(amt>0)||!isFinite(amt))continue;
+    let id=parseInt(x.id,10);
+    if(!(id>0)||clean.some(c=>c.id===id))id=maxId+1;
+    if(id>maxId)maxId=id;
+    const paid=Math.max(0,Math.min(amt,+x.paid||0));
+    const status=(x.status==='paid'||amt-paid<=1e-9)?'paid':'open';
+    const date=isYmd(x.date)?x.date:td;
+    const due=isYmd(x.due)?x.due:date;
+    const wa=type==='piutang'?normWa(x.wa||''):'';
+    clean.push({
+      id,type,
+      name:String(x.name||'Tanpa nama').trim()||'Tanpa nama',
+      amt,paid:status==='paid'?amt:paid,
+      date,due,wa,
+      note:String(x.note||'').trim(),
+      status,
+      paidAt:status==='paid'?(+x.paidAt||0):0,
+      ackDate:isYmd(x.ackDate)?x.ackDate:''
+    });
+  }
+  S.debts=clean;
+  S.ndid=Math.max(parseInt(S.ndid,10)||1,maxId+1);
+}
+
+function getDueDebts(includeAck=false){
+  if(isView()||!S||!Array.isArray(S.debts))return[];
+  const td=dayKey(vnow());
+  const prio=d=>d.type==='hutang'?0:(d.wa?2:1);
+  return S.debts.filter(d=>d.status!=='paid'&&debtRem(d)>1e-9&&isYmd(d.due)&&d.due<=td&&(includeAck||d.ackDate!==td))
+    .sort((a,b)=>(prio(a)-prio(b))||a.due.localeCompare(b.due)||(a.id-b.id));
+}
+
+function debtDueBadge(d){
+  if(d.status==='paid')return`<span class="pill" style="background:rgba(52,211,153,.14);color:var(--ok)">Lunas</span>`;
+  const td=dayKey(vnow()),df=diffYmd(td,d.due);
+  if(df<0)return`<span class="pill" style="background:var(--bad-bg);color:var(--bad)">Terlambat ${Math.abs(df)} hari</span>`;
+  if(df===0)return`<span class="pill" style="background:rgba(251,191,36,.18);color:var(--am)">Jatuh tempo hari ini</span>`;
+  if(df<=3)return`<span class="pill" style="background:rgba(251,191,36,.12);color:var(--am)">${df} hari lagi</span>`;
+  return`<span class="pill" style="background:var(--card);color:var(--mu)">${df} hari lagi</span>`;
+}
+
+function openDebts(tab,editId){
+  if(isView())return;
+  if(tab)ui.debtTab=tab;
+  let d=$('debtM');
+  if(!d){
+    d=document.createElement('div');
+    d.id='debtM';
+    d.className='fixed inset-0 z-50 flex items-end sm:items-center justify-center';
+    d.style.background='rgba(5,15,20,.68)';
+    d.innerHTML=`<div class="card aip flex flex-col w-full sm:max-w-lg p-5" style="max-height:90vh;overflow:auto;padding-bottom:calc(1.25rem + env(safe-area-inset-bottom,0px))">
+      <div class="flex items-center justify-between gap-2 pb-3 mb-3" style="border-bottom:1px solid var(--ln)">
+        <div class="flex items-center gap-2">
+          <span style="color:var(--pri)">${ic('ledger',20)}</span>
+          <div>
+            <p class="font-extrabold leading-tight"><span style="color:var(--bad)">Hutang</span> &amp; <span style="color:var(--info)">Piutang</span></p>
+            <p class="text-[11px] mu">Catatan pribadi · tidak tampil di Mode Penonton</p>
+          </div>
+        </div>
+        <button type="button" class="btn ib" onclick="closeDebts()" aria-label="Tutup">${ic('x')}</button>
+      </div>
+      <div id="debtB" class="space-y-3"></div>
+    </div>`;
+    document.body.appendChild(d);
+  }
+  if(editId!=null){
+    const item=getDebt(editId);
+    if(item){renderDebtForm(item.type,item.id);return}
+  }
+  renderDebtsList();
+}
+function closeDebts(){
+  const d=$('debtM');if(d)d.remove();
+  ui.debtView='list';ui.debtEditId=null;
+}
+function setDebtTab(tab){ui.debtTab=tab;renderDebtsList()}
+function markDebtAck(id){
+  const d=getDebt(id);if(!d)return;
+  d.ackDate=dayKey(vnow());save();
+}
+
+function renderDebtsList(){
+  const b=$('debtB');if(!b)return;
+  ui.debtView='list';ui.debtEditId=null;
+  const ds=Array.isArray(S.debts)?S.debts:[];
+  const openH=ds.filter(d=>d.status!=='paid'&&d.type==='hutang');
+  const openP=ds.filter(d=>d.status!=='paid'&&d.type==='piutang');
+  const paidAll=ds.filter(d=>d.status==='paid');
+  const totH=openH.reduce((a,d)=>a+debtRem(d),0);
+  const totP=openP.reduce((a,d)=>a+debtRem(d),0);
+  const dueAll=getDueDebts(true);
+  const td=dayKey(vnow());
+
+  const tab=ui.debtTab||'all';
+  let list=[];
+  if(tab==='paid')list=paidAll.slice().sort((a,b)=>(b.paidAt||0)-(a.paidAt||0)||(b.id-a.id));
+  else if(tab==='hutang')list=openH.slice().sort((a,b)=>a.due.localeCompare(b.due)||(a.id-b.id));
+  else if(tab==='piutang')list=openP.slice().sort((a,b)=>a.due.localeCompare(b.due)||(a.id-b.id));
+  else list=[...openH,...openP].sort((a,b)=>a.due.localeCompare(b.due)||(a.id-b.id));
+
+  const dueBanner=dueAll.length
+    ?`<div class="flex items-center justify-between gap-2 p-2.5 rounded-xl text-xs" style="background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.4)">
+        <span class="flex items-center gap-1.5 min-w-0" style="color:var(--am)">${ic('alert',15)}<span><b>${dueAll.length}</b> catatan sudah jatuh tempo</span></span>
+        <button type="button" class="btn text-[11px] whitespace-nowrap" style="padding:.28rem .58rem;border-color:rgba(251,191,36,.5);color:var(--am)" onclick="checkDueAlerts({forceOpen:true,includeAck:true})">Lihat pop-up</button>
+      </div>`:'';
+
+  const cardsHtml=list.length?list.map(d=>{
+    const isH=d.type==='hutang',paid=d.status==='paid',rem=debtRem(d),hasPart=!paid&&d.paid>1e-9;
+    const col=isH?'var(--bad)':'var(--info)';
+    const bg=isH?'var(--bad-bg)':'var(--info-bg)';
+    const overdue=!paid&&d.due<=td;
+    const pc=d.amt>0?Math.min(100,d.paid/d.amt*100):0;
+    const waRow=!isH?(d.wa
+      ?`<p class="text-[11px] mu mt-1.5 flex items-center gap-1.5"><span style="color:var(--info)">${ic('phone',12)}</span><span class="num">+${esc(d.wa)}</span></p>`
+      :(!paid?`<p class="text-[11px] mu mt-1.5">Nomor WhatsApp belum diisi</p>`:'')):'';
+    const actRow=paid
+      ?`<div class="flex flex-wrap items-center justify-between gap-2 mt-2.5 pt-2 border-t text-[11px]" style="border-color:var(--ln)">
+          <span class="mu">${d.paidAt?'Lunas '+shortDate(d.paidAt):'Sudah lunas'}</span>
+          <div class="flex gap-1.5">
+            <button type="button" class="btn text-[11px]" style="padding:.28rem .55rem" onclick="reopenDebt(${d.id})">Buka lagi</button>
+            <button type="button" class="btn db-btn-h text-[11px]" style="padding:.28rem .55rem" onclick="renderDebtDel(${d.id})">Hapus</button>
+          </div>
+        </div>`
+      :`<div class="flex flex-wrap gap-1.5 mt-2.5 pt-2 border-t" style="border-color:var(--ln)">
+          ${!isH&&d.wa?`<a href="${waDueUrl(d.wa)}" class="btn db-btn-p text-[11px] flex items-center gap-1" style="padding:.3rem .6rem;text-decoration:none" onclick="markDebtAck(${d.id})">${ic('phone',12)}<span>Tagih WA</span></a>`:''}
+          <button type="button" class="btn db-btn-ok text-[11px]" style="padding:.3rem .6rem" onclick="markDebtPaid(${d.id})">Lunas</button>
+          <button type="button" class="btn text-[11px]" style="padding:.3rem .6rem" onclick="renderDebtPay(${d.id})">Cicil</button>
+          <button type="button" class="btn text-[11px]" style="padding:.3rem .55rem" onclick="renderDebtForm('${d.type}',${d.id})">Ubah</button>
+          <button type="button" class="btn db-btn-h text-[11px]" style="padding:.3rem .55rem" onclick="renderDebtDel(${d.id})">Hapus</button>
+        </div>`;
+    return `<div class="db-card ${d.type}${paid?' paid':''}">
+      <div class="flex items-center justify-between gap-2">
+        <span class="pill" style="background:${bg};color:${col}">${isH?'HUTANG':'PIUTANG'}</span>
+        ${debtDueBadge(d)}
+      </div>
+      <div class="flex items-baseline justify-between gap-2 mt-2">
+        <p class="font-extrabold text-sm min-w-0 truncate">${esc(d.name)}</p>
+        <p class="num text-base whitespace-nowrap" style="color:${paid?'var(--ok)':col}">${rp(paid?d.amt:rem)}</p>
+      </div>
+      ${hasPart?`<div class="mt-1.5"><div class="pg" style="background:var(--card)"><i style="width:${pc.toFixed(1)}%;background:${col}"></i></div><p class="text-[11px] mu mt-0.5 num">Terbayar ${rp(d.paid)} dari ${rp(d.amt)} (${pc.toFixed(0)}%)</p></div>`:''}
+      <div class="grid grid-cols-2 gap-2 mt-2 text-[11px] p-2 rounded-lg" style="background:var(--card)">
+        <div><span class="mu block">${isH?'Tgl Hutang':'Tgl Piutang'}</span><b class="num">${esc(fmtYmd(d.date))}</b></div>
+        <div><span class="mu block">Jatuh Tempo</span><b class="num" style="color:${overdue?(d.due<td?'var(--bad)':'var(--am)'):'var(--tx)'}">${esc(fmtYmd(d.due))}</b></div>
+      </div>
+      ${waRow}
+      ${d.note?`<p class="text-xs mu mt-1.5">“${esc(d.note)}”</p>`:''}
+      ${actRow}
+    </div>`;
+  }).join(''):`<div class="tile text-center py-6 px-3">
+    <p class="text-sm font-bold">${tab==='paid'?'Belum ada riwayat lunas':tab==='hutang'?'Tidak ada hutang aktif':tab==='piutang'?'Tidak ada piutang aktif':'Belum ada catatan aktif'}</p>
+    <p class="text-xs mu mt-1">${tab==='all'&&paidAll.length?`Ada ${paidAll.length} catatan di tab Lunas.`:'Tekan tombol merah untuk mencatat Hutang atau biru untuk Piutang.'}</p>
+  </div>`;
+
+  b.innerHTML=`
+    <div class="grid grid-cols-2 gap-2">
+      <div class="db-tile-h">
+        <p class="text-[11px] font-bold" style="color:var(--bad)">Total Hutang</p>
+        <p class="num text-base sm:text-lg mt-0.5 break-words" style="color:var(--bad)">${rp(totH)}</p>
+        <p class="text-[10px] mu mt-0.5">${openH.length} belum lunas</p>
+      </div>
+      <div class="db-tile-p">
+        <p class="text-[11px] font-bold" style="color:var(--info)">Total Piutang</p>
+        <p class="num text-base sm:text-lg mt-0.5 break-words" style="color:var(--info)">${rp(totP)}</p>
+        <p class="text-[10px] mu mt-0.5">${openP.length} belum lunas</p>
+      </div>
+    </div>
+    ${dueBanner}
+    <div class="grid grid-cols-2 gap-2">
+      <button type="button" class="btn bad text-xs sm:text-sm" onclick="renderDebtForm('hutang',null)">+ Hutang</button>
+      <button type="button" class="btn info text-xs sm:text-sm" onclick="renderDebtForm('piutang',null)">+ Piutang</button>
+    </div>
+    <div class="db-tabs">
+      <button type="button" class="db-tab${tab==='all'?' on':''}" onclick="setDebtTab('all')">Semua (${openH.length+openP.length})</button>
+      <button type="button" class="db-tab${tab==='hutang'?' on-h':''}" onclick="setDebtTab('hutang')">Hutang (${openH.length})</button>
+      <button type="button" class="db-tab${tab==='piutang'?' on-p':''}" onclick="setDebtTab('piutang')">Piutang (${openP.length})</button>
+      <button type="button" class="db-tab${tab==='paid'?' on':''}" onclick="setDebtTab('paid')">Lunas (${paidAll.length})</button>
+    </div>
+    <div class="space-y-2.5">${cardsHtml}</div>`;
+}
+
+function setDebtType(type){
+  ui.debtType=type==='piutang'?'piutang':'hutang';
+  const isP=ui.debtType==='piutang';
+  const bh=$('dbSegH'),bp=$('dbSegP'),ww=$('dbWaWrap'),dlb=$('dbDateLbl'),ni=$('dbName'),sb=$('dbSaveBtn');
+  if(bh)bh.className=isP?'':'act-h';
+  if(bp)bp.className=isP?'act-p':'';
+  if(ww)ww.classList.toggle('hidden',!isP);
+  if(dlb)dlb.textContent=isP?'Tanggal Piutang':'Tanggal Hutang';
+  if(ni)ni.placeholder=isP?'mis. Andi (yang berhutang ke kamu)':'mis. Budi / Toko (tempat kamu berhutang)';
+  if(sb){
+    sb.className='btn flex-1 '+(isP?'info':'bad');
+    sb.textContent=ui.debtEditId!=null?'Simpan perubahan':(isP?'Simpan Piutang':'Simpan Hutang');
+  }
+}
+
+function renderDebtForm(type,editId){
+  const b=$('debtB');if(!b)return;
+  const item=editId!=null?getDebt(editId):null;
+  ui.debtView='form';
+  ui.debtEditId=item?item.id:null;
+  ui.debtType=item?item.type:(type==='piutang'?'piutang':'hutang');
+  const td=dayKey(vnow()),dt=item?item.date:td,du=item?item.due:td;
+  const isP=ui.debtType==='piutang';
+  b.innerHTML=`
+    <div class="flex items-center justify-between gap-2">
+      <p class="font-extrabold text-sm">${item?'Ubah catatan':'Tambah catatan baru'}</p>
+      <button type="button" class="btn text-xs flex items-center gap-1" style="padding:.3rem .6rem" onclick="renderDebtsList()">${ic('back',14)}<span>Kembali</span></button>
+    </div>
+    <div class="db-seg">
+      <button type="button" id="dbSegH" class="${isP?'':'act-h'}" onclick="setDebtType('hutang')">Hutang</button>
+      <button type="button" id="dbSegP" class="${isP?'act-p':''}" onclick="setDebtType('piutang')">Piutang</button>
+    </div>
+    ${fld('dbName','Nama pihak',item?item.name:'','maxlength="60"')}
+    ${amtBlock('dbAmt',null)}
+    <div class="grid grid-cols-2 gap-2">
+      <label class="block text-sm"><span id="dbDateLbl" class="mu">${isP?'Tanggal Piutang':'Tanggal Hutang'}</span><input id="dbDate" type="date" class="inp mt-1 text-xs sm:text-sm" value="${esc(dt)}"></label>
+      <label class="block text-sm"><span class="mu">Tanggal Jatuh Tempo</span><input id="dbDue" type="date" class="inp mt-1 text-xs sm:text-sm" value="${esc(du)}"></label>
+    </div>
+    <div id="dbWaWrap" class="${isP?'':'hidden'}">
+      <label class="block text-sm"><span class="mu" style="color:var(--info)">Nomor WhatsApp (khusus Piutang)</span><input id="dbWa" type="tel" inputmode="tel" class="inp mt-1" value="${esc(item&&item.wa?item.wa:'')}" placeholder="081234567890" maxlength="20"></label>
+      <p class="text-[11px] mu mt-1">Awalan 08 otomatis diubah ke 628. Saat jatuh tempo, pop-up akan otomatis membuka WhatsApp setelah hitung mundur 5 detik.</p>
+    </div>
+    ${fld('dbNote','Catatan (opsional)',item?item.note:'','placeholder="mis. pinjam modal, beli barang" maxlength="100"')}
+    <p id="dbErr" class="text-sm" style="color:var(--bad)"></p>
+    <div class="flex gap-2 pt-1">
+      <button type="button" class="btn flex-1" onclick="renderDebtsList()">Batal</button>
+      <button type="button" id="dbSaveBtn" class="btn flex-1 ${isP?'info':'bad'}" onclick="saveDebtForm()">${item?'Simpan perubahan':(isP?'Simpan Piutang':'Simpan Hutang')}</button>
+    </div>`;
+  setDebtType(ui.debtType);
+  if(item){
+    const ae=$('dbAmt');
+    if(ae){
+      const raw=isRound()?String(Math.round(item.amt)):String(item.amt).replace('.',',');
+      ae.value=dots(raw);
+    }
+  }
+  focusSoon('dbName');
+}
+
+function saveDebtForm(){
+  const err=$('dbErr');if(err)err.textContent='';
+  const type=ui.debtType==='piutang'?'piutang':'hutang';
+  const name=($('dbName').value||'').trim();
+  if(!name){err.textContent='Nama pihak wajib diisi.';return}
+  const amt=numOf('dbAmt');
+  if(!(amt>0)||!isFinite(amt)){err.textContent='Masukkan jumlah lebih dari 0.';return}
+  const date=$('dbDate').value,due=$('dbDue').value;
+  if(!isYmd(date)){err.textContent='Tanggal hutang/piutang wajib diisi.';return}
+  if(!isYmd(due)){err.textContent='Tanggal jatuh tempo wajib diisi.';return}
+  let wa='';
+  if(type==='piutang'){
+    const rawWa=($('dbWa').value||'').trim();
+    if(rawWa){
+      wa=normWa(rawWa);
+      if(wa.length<9||wa.length>15){err.textContent='Nomor WhatsApp tidak valid (gunakan 9–15 digit).';return}
+    }
+  }
+  const note=($('dbNote').value||'').trim();
+  const td=dayKey(vnow());
+  let saved=null,shouldAlert=false;
+  if(ui.debtEditId!=null){
+    const item=getDebt(ui.debtEditId);
+    if(!item){renderDebtsList();return}
+    if(amt<item.paid-1e-9&&item.status!=='paid'){err.textContent=`Jumlah tidak boleh kurang dari yang sudah dicicil (${rp(item.paid)}).`;return}
+    const resetAck=item.due!==due||item.type!==type||item.wa!==wa;
+    item.type=type;item.name=name;item.amt=amt;item.date=date;item.due=due;item.wa=wa;item.note=note;
+    if(item.status==='paid'){item.paid=amt}
+    else if(amt-item.paid<=1e-9){item.paid=amt;item.status='paid';item.paidAt=vnow()}
+    if(resetAck)item.ackDate='';
+    saved=item;
+    shouldAlert=item.status!=='paid'&&item.due<=td&&item.ackDate!==td;
+    toast('Perubahan disimpan');
+  }else{
+    if(!Array.isArray(S.debts))S.debts=[];
+    const id=S.ndid=(parseInt(S.ndid,10)||1)+1,recId=id-1;
+    saved={id:recId,type,name,amt,paid:0,date,due,wa,note,status:'open',paidAt:0,ackDate:''};
+    S.debts.push(saved);
+    shouldAlert=saved.due<=td;
+    toast(type==='piutang'?'Piutang ditambahkan':'Hutang ditambahkan');
+  }
+  if(ui.debtTab!=='all'&&ui.debtTab!==type)ui.debtTab='all';
+  save();
+  renderDebtsList();
+  if(shouldAlert&&saved)checkDueAlerts({forceOpen:true,firstId:saved.id});
+}
+
+function renderDebtPay(id){
+  const d=getDebt(id),b=$('debtB');if(!d||!b)return;
+  ui.debtView='pay';
+  const rem=debtRem(d),isH=d.type==='hutang',col=isH?'var(--bad)':'var(--info)';
+  b.innerHTML=`
+    <div class="flex items-center justify-between gap-2">
+      <p class="font-extrabold text-sm">Catat cicilan ${isH?'hutang':'piutang'}</p>
+      <button type="button" class="btn text-xs flex items-center gap-1" style="padding:.3rem .6rem" onclick="renderDebtsList()">${ic('back',14)}<span>Kembali</span></button>
+    </div>
+    <div class="tile text-sm space-y-1">
+      <p class="flex justify-between gap-2"><span class="mu">Nama</span><b>${esc(d.name)}</b></p>
+      <p class="flex justify-between gap-2"><span class="mu">Total</span><span class="num">${rp(d.amt)}</span></p>
+      <p class="flex justify-between gap-2"><span class="mu">Sudah dibayar</span><span class="num" style="color:var(--ok)">${rp(d.paid)}</span></p>
+      <p class="flex justify-between gap-2 pt-1.5 mt-1 border-t font-extrabold" style="border-color:var(--ln)"><span>Sisa</span><span class="num" style="color:${col}">${rp(rem)}</span></p>
+    </div>
+    ${amtBlock('dbPayAmt',rem)}
+    <p id="dbErr" class="text-sm" style="color:var(--bad)"></p>
+    <div class="flex gap-2">
+      <button type="button" class="btn flex-1" onclick="renderDebtsList()">Batal</button>
+      <button type="button" class="btn flex-1 ${isH?'bad':'info'}" onclick="saveDebtPay(${d.id})">Simpan bayar</button>
+    </div>`;
+  focusSoon('dbPayAmt');
+}
+
+function saveDebtPay(id){
+  const d=getDebt(id),err=$('dbErr');if(!d)return;
+  const rem=debtRem(d);
+  const a=snapAmt(numOf('dbPayAmt'),rem,isAllPicked('dbPayAmt'));
+  if(!(a>0)||!isFinite(a)){if(err)err.textContent='Masukkan jumlah lebih dari 0.';return}
+  if(a>rem+1e-9){if(err)err.textContent='Melebihi sisa tagihan.';return}
+  d.paid=Math.min(d.amt,(d.paid||0)+a);
+  if(d.amt-d.paid<=1e-9){d.paid=d.amt;d.status='paid';d.paidAt=vnow();toast((d.type==='hutang'?'Hutang ':'Piutang ')+d.name+' lunas!')}
+  else toast('Cicilan dicatat');
+  save();renderDebtsList();
+}
+
+function markDebtPaid(id,fromAlert=false){
+  const d=getDebt(id);if(!d)return;
+  d.paid=d.amt;d.status='paid';d.paidAt=vnow();d.ackDate=dayKey(vnow());
+  save();
+  toast((d.type==='hutang'?'Hutang ':'Piutang ')+d.name+' ditandai lunas');
+  if($('debtM')&&ui.debtView==='list')renderDebtsList();
+  if(fromAlert)nextDebtAlert();
+}
+
+function reopenDebt(id){
+  const d=getDebt(id);if(!d)return;
+  d.status='open';d.paid=0;d.paidAt=0;d.ackDate='';
+  save();
+  toast('Catatan dibuka kembali');
+  renderDebtsList();
+  if(d.due<=dayKey(vnow()))checkDueAlerts({forceOpen:true,firstId:d.id});
+}
+
+function renderDebtDel(id){
+  const d=getDebt(id),b=$('debtB');if(!d||!b)return;
+  ui.debtView='del';
+  const isH=d.type==='hutang';
+  b.innerHTML=`
+    <p class="font-extrabold text-base">Hapus catatan ${isH?'hutang':'piutang'}?</p>
+    <p class="text-sm mu">${isH?'Hutang':'Piutang'} atas nama <b style="color:var(--tx)">${esc(d.name)}</b> sebesar <b class="num" style="color:${isH?'var(--bad)':'var(--info)'}">${rp(d.amt)}</b> (jatuh tempo ${esc(fmtYmd(d.due))}) akan dihapus permanen.</p>
+    <div class="flex gap-2 pt-2">
+      <button type="button" class="btn flex-1" onclick="renderDebtsList()">Batal</button>
+      <button type="button" class="btn bad flex-1" onclick="delDebt(${d.id})">Ya, hapus</button>
+    </div>`;
+}
+
+function delDebt(id){
+  if(!Array.isArray(S.debts))return;
+  S.debts=S.debts.filter(x=>x.id!==id);
+  save();toast('Catatan dihapus');renderDebtsList();
+}
+
+function stopDebtTimer(){
+  clearInterval(ui.daTimer);
+  ui.daTimer=null;
+}
+
+function closeDebtAlert(){
+  stopDebtTimer();
+  ui.daQ=[];ui.daIdx=0;ui.daCurId=null;ui.daEndAt=0;ui.daCanceled=false;
+  const el=$('debtAlert');if(el)el.remove();
+}
+
+function checkDueAlerts(opts={}){
+  if(isView()||isPrinting())return false;
+  if($('debtAlert')&&!opts.forceOpen)return false;
+  if(!opts.forceOpen){
+    const mOpen=$('modal')&&!$('modal').classList.contains('hidden');
+    if(mOpen||$('ai')||$('mg')||$('debtM'))return false;
+  }
+  const list=getDueDebts(!!opts.includeAck);
+  if(opts.firstId!=null){
+    const fd=getDebt(opts.firstId);
+    const td=dayKey(vnow());
+    if(fd&&fd.status!=='paid'&&debtRem(fd)>1e-9&&fd.due<=td){
+      const rest=list.filter(x=>x.id!==fd.id);
+      list.length=0;list.push(fd,...rest);
+    }
+  }
+  if(!list.length)return false;
+  stopDebtTimer();
+  ui.daQ=list.map(x=>x.id);
+  ui.daIdx=0;
+  showCurrentDebtAlert();
+  return true;
+}
+
+function nextDebtAlert(){
+  stopDebtTimer();
+  ui.daIdx++;
+  while(ui.daIdx<ui.daQ.length){
+    const d=getDebt(ui.daQ[ui.daIdx]);
+    if(d&&d.status!=='paid'&&debtRem(d)>1e-9)return showCurrentDebtAlert();
+    ui.daIdx++;
+  }
+  closeDebtAlert();
+}
+
+function dismissDebtAlert(){
+  stopDebtTimer();
+  const d=getDebt(ui.daCurId);
+  if(d){
+    d.ackDate=dayKey(vnow());
+    save();
+    if($('debtM')&&ui.debtView==='list')renderDebtsList();
+  }
+  nextDebtAlert();
+}
+
+function editDebtWaFromAlert(id){
+  stopDebtTimer();
+  const d=getDebt(id);
+  if(d){d.ackDate=dayKey(vnow());save()}
+  closeDebtAlert();
+  openDebts('piutang',id);
+  focusSoon('dbWa');
+}
+
+function onManualDebtWa(id){
+  stopDebtTimer();
+  const d=getDebt(id);
+  if(d){
+    d.ackDate=dayKey(vnow());
+    save();
+    if($('debtM')&&ui.debtView==='list')renderDebtsList();
+  }
+}
+
+function fireDebtWaRedirect(id){
+  if(isView()||ui.daCurId!==id||!$('debtAlert'))return;
+  const d=getDebt(id);
+  if(!d||!d.wa||d.status==='paid')return;
+  d.ackDate=dayKey(vnow());
+  save();
+  if($('debtM')&&ui.debtView==='list')renderDebtsList();
+  const numEl=$('daNum'),ringEl=$('daRing'),txtEl=$('daTimerTxt'),cBtn=$('daCancelBtn');
+  if(numEl)numEl.textContent='0';
+  if(ringEl)ringEl.setAttribute('stroke-dashoffset',(2*Math.PI*32).toFixed(2));
+  if(txtEl)txtEl.textContent='Membuka WhatsApp… Jika tidak terbuka otomatis, tekan tombol biru di bawah.';
+  if(cBtn)cBtn.classList.add('hidden');
+  try{window.location.href=waDueUrl(d.wa)}catch(e){}
+}
+
+function startDebtWaTimer(d){
+  stopDebtTimer();
+  const C=2*Math.PI*32;
+  ui.daCanceled=false;
+  ui.daEndAt=Date.now()+WA_DUE_SEC*1000;
+  const cBtn=$('daCancelBtn');
+  if(cBtn){
+    cBtn.classList.remove('hidden');
+    cBtn.textContent='Batalkan Timer';
+    cBtn.setAttribute('onclick','cancelDebtWaTimer()');
+  }
+  const update=()=>{
+    if(isView()||!$('debtAlert')||ui.daCurId!==d.id||ui.daCanceled){stopDebtTimer();return}
+    const rem=Math.max(0,ui.daEndAt-Date.now());
+    const sec=Math.ceil(rem/1000);
+    const prog=1-(rem/(WA_DUE_SEC*1000));
+    const numEl=$('daNum'),ringEl=$('daRing'),txtEl=$('daTimerTxt');
+    if(numEl)numEl.textContent=String(sec);
+    if(ringEl)ringEl.setAttribute('stroke-dashoffset',(prog*C).toFixed(2));
+    if(txtEl&&sec>0)txtEl.textContent=`Otomatis masuk ke WhatsApp dalam ${sec} detik…`;
+    if(rem<=0&&!document.hidden){
+      stopDebtTimer();
+      fireDebtWaRedirect(d.id);
+    }
+  };
+  update();
+  ui.daTimer=setInterval(update,100);
+}
+
+function cancelDebtWaTimer(){
+  stopDebtTimer();
+  ui.daCanceled=true;
+  const txtEl=$('daTimerTxt'),cBtn=$('daCancelBtn');
+  if(txtEl)txtEl.textContent='Timer dibatalkan. Kamu tetap bisa membuka WhatsApp lewat tombol di bawah.';
+  if(cBtn){
+    cBtn.textContent='Mulai Ulang 5d';
+    cBtn.setAttribute('onclick','restartDebtWaTimer()');
+  }
+}
+
+function restartDebtWaTimer(){
+  const d=getDebt(ui.daCurId);
+  if(!d||!d.wa)return;
+  startDebtWaTimer(d);
+}
+
+function showCurrentDebtAlert(){
+  stopDebtTimer();
+  const d=getDebt(ui.daQ[ui.daIdx]);
+  if(!d||d.status==='paid'){nextDebtAlert();return}
+  ui.daCurId=d.id;
+  ui.daCanceled=false;
+  const isH=d.type==='hutang',rem=debtRem(d),td=dayKey(vnow()),late=Math.max(0,-diffYmd(td,d.due));
+  const col=isH?'var(--bad)':'var(--info)';
+  const bg=isH?'var(--bad-bg)':'var(--info-bg)';
+  const bd=isH?'var(--bad-bd)':'var(--info-bd)';
+  const dueTxt=late>0?`Terlambat ${late} hari`:'Jatuh tempo hari ini';
+  const stepTxt=ui.daQ.length>1?`<span class="pill num" style="background:var(--card);color:var(--mu)">${ui.daIdx+1}/${ui.daQ.length}</span>`:'';
+  const C=(2*Math.PI*32).toFixed(2);
+
+  let bodyExtra='',btns='';
+  if(isH){
+    btns=`<button type="button" class="btn ok w-full text-sm" onclick="markDebtPaid(${d.id},true)">Tandai Sudah Lunas</button>
+      <button type="button" class="btn w-full text-sm" onclick="dismissDebtAlert()">Tutup (ingatkan besok)</button>`;
+  }else if(d.wa){
+    bodyExtra=`<div class="db-wa-box space-y-2">
+        <div class="db-cd-wrap">
+          <svg viewBox="0 0 76 76" style="width:78px;height:78px;transform:rotate(-90deg)" aria-hidden="true">
+            <circle cx="38" cy="38" r="32" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="6"/>
+            <circle id="daRing" cx="38" cy="38" r="32" fill="none" stroke="var(--info)" stroke-width="6" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="0"/>
+          </svg>
+          <span id="daNum" class="db-cd-num">${WA_DUE_SEC}</span>
+        </div>
+        <p id="daTimerTxt" class="text-xs font-bold" style="color:var(--info)">Otomatis masuk ke WhatsApp dalam ${WA_DUE_SEC} detik…</p>
+        <p class="text-[11px] mu">Pesan otomatis: <b style="color:var(--tx)">“${esc(WA_DUE_MSG)}”</b></p>
+      </div>`;
+    btns=`<a id="daWaLink" href="${waDueUrl(d.wa)}" class="btn info w-full text-sm flex items-center justify-center gap-2" style="text-decoration:none" onclick="onManualDebtWa(${d.id})">${ic('phone',15)}<span>Buka WhatsApp Sekarang</span></a>
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" id="daCancelBtn" class="btn text-xs" onclick="cancelDebtWaTimer()">Batalkan Timer</button>
+        <button type="button" class="btn db-btn-ok text-xs" onclick="markDebtPaid(${d.id},true)">Tandai Lunas</button>
+      </div>
+      <button type="button" class="btn w-full text-xs mu" onclick="dismissDebtAlert()">Lewati / Tutup</button>`;
+  }else{
+    bodyExtra=`<div class="tile text-xs mu">Nomor WhatsApp belum diisi pada piutang ini, sehingga tidak dapat masuk ke WhatsApp secara otomatis.</div>`;
+    btns=`<button type="button" class="btn info w-full text-sm" onclick="editDebtWaFromAlert(${d.id})">Isi Nomor WhatsApp</button>
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" class="btn db-btn-ok text-xs" onclick="markDebtPaid(${d.id},true)">Tandai Lunas</button>
+        <button type="button" class="btn text-xs" onclick="dismissDebtAlert()">Tutup</button>
+      </div>`;
+  }
+
+  let el=$('debtAlert');
+  if(!el){
+    el=document.createElement('div');
+    el.id='debtAlert';
+    el.className='fixed inset-0 flex items-center justify-center fade';
+    el.style.cssText='z-index:58;background:rgba(5,10,16,.78)';
+    document.body.appendChild(el);
+  }
+  el.innerHTML=`<div class="card w-full max-w-md p-5 m-4 space-y-3" style="max-height:90vh;overflow:auto;border-top:4px solid ${col}">
+    <div class="flex items-center justify-between gap-2">
+      <span class="pill flex items-center gap-1.5" style="background:${bg};color:${col};border:1px solid ${bd}">${ic('alert',12)}<span>${isH?'HUTANG JATUH TEMPO':'PIUTANG JATUH TEMPO'}</span></span>
+      ${stepTxt}
+    </div>
+    <div>
+      <h3 class="font-extrabold text-lg leading-snug" style="color:${col}">${isH?'Segera lunasi hutang!':'Waktunya menagih hutang!'}</h3>
+      <p class="text-xs mu mt-0.5">${isH?'Catatan hutang ini sudah memasuki jatuh tempo.':'Catatan piutang ini sudah memasuki jatuh tempo.'}</p>
+    </div>
+    <div class="tile text-sm space-y-1.5" style="border:1px solid ${bd}">
+      <p class="flex justify-between gap-2"><span class="mu">Nama</span><b class="text-right">${esc(d.name)}</b></p>
+      <p class="flex justify-between gap-2"><span class="mu">${d.paid>1e-9?'Sisa':'Jumlah'}</span><b class="num text-base" style="color:${col}">${rp(rem)}</b></p>
+      <p class="flex justify-between gap-2"><span class="mu">${isH?'Tanggal Hutang':'Tanggal Piutang'}</span><span class="num">${esc(fmtYmdLong(d.date))}</span></p>
+      <p class="flex justify-between gap-2"><span class="mu">Jatuh Tempo</span><b class="num" style="color:${late>0?'var(--bad)':'var(--am)'}">${esc(fmtYmdLong(d.due))}</b></p>
+      <p class="flex justify-between gap-2"><span class="mu">Status</span><b style="color:${late>0?'var(--bad)':'var(--am)'}">${dueTxt}</b></p>
+      ${!isH&&d.wa?`<p class="flex justify-between gap-2"><span class="mu">WhatsApp</span><b class="num" style="color:var(--info)">+${esc(d.wa)}</b></p>`:''}
+      ${d.note?`<p class="flex justify-between gap-2"><span class="mu">Catatan</span><span class="text-right">“${esc(d.note)}”</span></p>`:''}
+    </div>
+    ${bodyExtra}
+    <div class="space-y-2 pt-1">${btns}</div>
+  </div>`;
+
+  if(!isH&&d.wa)startDebtWaTimer(d);
+}
+
 function tick(){
   const curCycleKey=reportCycleKey(),curRepKey=defaultReportMonthKey();
   if(!ui.repCycleKey){
@@ -2433,11 +3063,14 @@ function tick(){
   }
   if(isView()||isPrinting())return;
   if(catchUp())render();
+  const curDay=dayKey(vnow());
+  if(!ui.debtLastDay)ui.debtLastDay=curDay;
+  else if(ui.debtLastDay!==curDay){ui.debtLastDay=curDay;checkDueAlerts();}
   let d=Math.max(0,nextB(vnow())-vnow());
   const dd=Math.floor(d/864e5);d%=864e5;
   $('dCd').textContent=(dd?dd+' hari ':'')+p2(Math.floor(d/36e5))+':'+p2(Math.floor(d%36e5/6e4))+':'+p2(Math.floor(d%6e4/1e3));
 }
-load();document.querySelectorAll('[data-i]').forEach(e=>e.innerHTML=ic(e.dataset.i,+e.dataset.s||18));applyTheme();catchUp();evalAllBadges({silent:true,backfill:false});save();render();enterTab(1);tick();checkViewerHash();
+load();document.querySelectorAll('[data-i]').forEach(e=>e.innerHTML=ic(e.dataset.i,+e.dataset.s||18));applyTheme();catchUp();evalAllBadges({silent:true,backfill:false});save();render();enterTab(1);tick();checkViewerHash().then(v=>{if(!v)setTimeout(()=>checkDueAlerts(),350)});
 setInterval(tick,1000);
 window.addEventListener('hashchange',()=>{checkViewerHash()});
 window.addEventListener('beforeprint',()=>{if(ui.printPid!=null)fillPrintArea(ui.printPid,ui.printYm)});
@@ -2449,6 +3082,6 @@ window.addEventListener('online',()=>{
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){if(ui.mgrUnlocked){ui.mgrUnlocked=false;if(ui.v===4)enterTab(1)}}
   else if(isView()&&ui.viewGistId){tick();if(Date.now()-(ui.viewCheckedAt||0)>15000)refreshGistViewer(false)}
-  else{tick();if(evalAllBadges().length)render();if(GC&&GC.token&&GC.gistId&&GC.pending)syncToGist({force:false,quiet:true})}
+  else{tick();if(evalAllBadges().length)render();if(GC&&GC.token&&GC.gistId&&GC.pending)syncToGist({force:false,quiet:true});checkDueAlerts()}
 });
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('mg'))closeMath();else if($('ai'))closeAI();else if(!$('modal').classList.contains('hidden'))closeM()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('debtAlert'))dismissDebtAlert();else if($('debtM'))closeDebts();else if($('mg'))closeMath();else if($('ai'))closeAI();else if(!$('modal').classList.contains('hidden'))closeM()}});
