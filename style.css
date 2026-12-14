@@ -17,7 +17,13 @@ body{background:var(--bg);color:var(--tx);font-family:"Plus Jakarta Sans","Segoe
 .brand{font-weight:800;font-size:.95rem;color:var(--pri)}
 .fade{animation:fd .25s ease}
 @keyframes fd{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){.fade{animation:none}}
+.spin{animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.fade,.spin{animation:none}}
+.pk-head{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem;min-width:0}
+.pk-badge{display:inline-flex;align-items:center;gap:.25rem;font-size:.68rem;font-weight:800;line-height:1.1;padding:.18rem .48rem;border-radius:999px;background:var(--in);border:1px solid var(--ln);color:var(--pri);white-space:nowrap;cursor:pointer;max-width:100%;transition:border-color .15s}
+.pk-badge:hover{border-color:var(--pri)}
+.vdot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
 .dh{background:var(--in);color:var(--mu);font-size:.75rem;font-weight:800;padding:.45rem .75rem}
 .row{border-top:1px solid var(--ln)}
 .tile{background:var(--in);border-radius:.8rem;padding:.75rem}
@@ -41,6 +47,7 @@ body{background:var(--bg);color:var(--tx);font-family:"Plus Jakarta Sans","Segoe
 .mg-opt.hit{background:var(--ok);border-color:var(--ok);color:var(--onpri)}
 .mg-opt.miss{background:var(--bad);border-color:var(--bad);color:#fff}
 .vbar{background:rgba(11,61,46,.1);border:1px solid var(--pri);color:var(--tx);border-radius:.9rem;padding:.65rem .85rem}
+.vbar:not(.hidden){display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem}
 :root[data-theme="dark"] .vbar{background:rgba(52,211,153,.1)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .vbar{background:rgba(52,211,153,.1)}}
 .calc-bar{transition:border-color .15s,background .15s}
@@ -71,5 +78,22 @@ body{background:var(--bg);color:var(--tx);font-family:"Plus Jakarta Sans","Segoe
  #printArea .pr-bar{height:6pt;border-radius:999px;background:#e5e7eb;overflow:hidden;width:100%;display:block}
  #printArea .pr-bar>i{display:block;height:100%;background:#0B3D2E}
  #printArea .pr-warn{border:1px solid #d97706;background:#fffbeb;color:#92400e;border-radius:6pt;padding:6pt 8pt;font-size:8.5pt;margin-top:8pt;break-inside:avoid;page-break-inside:avoid}
+ #printArea .pr-badge{display:inline-block;font-size:7.2pt;font-weight:800;padding:1pt 5pt;border-radius:999px;border:1px solid #0B3D2E;color:#0B3D2E;background:#ecfdf5;vertical-align:middle;margin-left:4pt;white-space:nowrap}
+ #printArea .pr-sub{margin:0 0 5pt;font-size:7.6pt;color:#4b5563;break-after:avoid;page-break-after:avoid}
+ #printArea .pr-htbl{width:100%;border-collapse:collapse;table-layout:auto;font-size:8pt;border:1px solid #d1d5db}
+ #printArea .pr-htbl thead{display:table-header-group}
+ #printArea .pr-htbl th{background:#f3f4f6;color:#0B3D2E;font-weight:800;text-align:left;padding:4pt 5pt;border:1px solid #d1d5db;font-size:7.6pt;white-space:nowrap}
+ #printArea .pr-htbl th.pr-num,#printArea .pr-htbl td.pr-num{padding-left:5pt !important}
+ #printArea .pr-htbl td{padding:3.5pt 5pt;border:1px solid #e5e7eb;vertical-align:top;line-height:1.35}
+ #printArea .pr-htbl tr{break-inside:avoid;page-break-inside:avoid}
+ #printArea .pr-htbl tbody tr:nth-child(even):not(.pr-tot){background:#f9fafb}
+ #printArea .pr-htbl .pr-tot td{background:#f3f4f6;font-weight:800;border-top:1.5px solid #9ca3af;border-bottom:1.5px solid #9ca3af;padding:4.5pt 5pt}
+ #printArea .pr-day-dt{font-weight:700;white-space:nowrap}
+ #printArea .pr-day-wk{display:block;font-size:7pt;color:#6b7280;font-weight:400}
+ #printArea .pr-txi{margin:0;padding:0;list-style:none}
+ #printArea .pr-txi li{margin-bottom:1.5pt}
+ #printArea .pr-txi li:last-child{margin-bottom:0}
+ #printArea .pr-tx-t{color:#6b7280;font-variant-numeric:tabular-nums;margin-right:2pt}
+ #printArea .pr-tx-n{color:#4b5563;font-style:italic}
  #printArea .pr-foot{margin-top:11pt;padding-top:6pt;border-top:1px solid #e5e7eb;font-size:8pt;color:#4b5563;break-inside:avoid;page-break-inside:avoid}
 }
