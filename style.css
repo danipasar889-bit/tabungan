@@ -596,6 +596,9 @@ html[data-device="touch-desktop"] #toast{
   #printArea .pr-tx-t{color:#6b7280;font-variant-numeric:tabular-nums}
   #printArea .pr-tx-n{color:#4b5563;font-style:italic}
   #printArea .pr-tx-sep{color:#9ca3af;margin:0 2pt}
+  #printArea .pr-aset-bar{display:flex;width:100%;height:5.5pt;border-radius:999px;overflow:hidden;background:#e5e7eb;margin:3pt 0 4pt}
+  #printArea .pr-aset-p{display:block;height:100%;background:#0B7A55}
+  #printArea .pr-aset-n{display:block;height:100%;background:#D97706}
   #printArea .pr-foot{margin-top:6pt;padding-top:4pt;border-top:1px solid #e5e7eb;font-size:7.2pt;color:#4b5563;break-inside:avoid;page-break-inside:avoid}
 }
 @media print and (orientation:landscape){
@@ -607,14 +610,26 @@ html[data-device="touch-desktop"] #toast{
   #printArea .pr-hbox.pr-d3 .pr-htbl td{padding:.9pt 3pt}
 }
 
-/* ===== Permainan: papan catur ===== */
-#cgBd{display:grid;grid-template-columns:repeat(8,1fr);width:100%;aspect-ratio:1;border:3px solid var(--ln2);border-radius:.7rem;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation}
-.cg-sq{position:relative;display:flex;align-items:center;justify-content:center;font-size:min(9.4vw,42px);line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.cg-l{background:#b7c4cf}.cg-d{background:#53697b}
-.cg-last{box-shadow:inset 0 0 0 100px rgba(251,191,36,.38)}
-.cg-sel{box-shadow:inset 0 0 0 100px rgba(52,211,153,.55)}
-.cg-chk{box-shadow:inset 0 0 0 100px rgba(248,113,113,.7)}
-.cg-dot::after{content:"";position:absolute;width:28%;height:28%;border-radius:50%;background:rgba(9,11,16,.4)}
-.cg-cap::after{width:90%;height:90%;background:none;border:4px solid rgba(9,11,16,.4)}
-.cg-w{color:#fff;text-shadow:0 0 2px #000,0 0 2px #000,0 1px 3px #000}
-.cg-b{color:#10141c;text-shadow:0 0 1px rgba(255,255,255,.45)}
+/* ===== Dana Aset Produktif & Non Produktif ===== */
+.aset-bar{display:flex;width:100%;height:8px;border-radius:999px;overflow:hidden;background:var(--card);border:1px solid var(--ln)}
+.aset-p{display:block;height:100%;background:var(--ok);transition:width .25s ease}
+.aset-n{display:block;height:100%;background:var(--am);transition:width .25s ease}
+
+/* ===== Permainan: Catur Offline Pro (Fullscreen Overlay) ===== */
+.cg-overlay{
+  position:fixed;inset:0;z-index:62;
+  background:#1c1b19;
+  display:flex;flex-direction:column;
+  width:100%;height:100dvh;
+  padding-top:env(safe-area-inset-top,0px);
+}
+.cg-bar{
+  flex:none;
+  display:flex;align-items:center;justify-content:space-between;gap:.5rem;
+  padding:.42rem .75rem;
+  background:#181715;
+  border-bottom:1px solid rgba(255,255,255,.1);
+}
+.cg-frame{
+  flex:1;width:100%;height:100%;border:0;display:block;background:#1c1b19;
+}
