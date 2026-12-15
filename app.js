@@ -739,7 +739,7 @@ const NAV=[['Ringkasan','home'],['Kantong','wallet'],['Analitik','chart'],['Peng
 function renderNav(){$('nav').innerHTML=NAV.map((x,i)=>{
   if(i===3&&isView())return'';
   const locked=i===3&&(!rateOn()||!ui.mgrUnlocked);
-  return `<button onclick="go(${i+1})" class="flex-1 lg:flex-none flex flex-col lg:flex-row items-center gap-1 lg:gap-3 px-3 py-2 lg:py-2.5 rounded-xl text-[11px] lg:text-sm font-bold" style="border:0;cursor:pointer;color:${ui.v===i+1?'var(--pri)':'var(--mu)'};background:${ui.v===i+1?'var(--in)':'transparent'}">${ic(locked?'lock':x[1])}<span>${x[0]}</span></button>`;
+  return `<button type="button" onclick="go(${i+1})" class="nav-btn${ui.v===i+1?' active':''}" aria-current="${ui.v===i+1?'page':'false'}">${ic(locked?'lock':x[1])}<span>${x[0]}</span></button>`;
 }).join('')}
 const flat=(rows,fn)=>rows.map(fn).join('');
 const rateOn=()=>S.set.rate>0||S.pk.some(p=>p.rate!=null&&p.rate>0);
@@ -947,7 +947,7 @@ function openMenu(){const it=(i,t,f,sub,badge='')=>`<button class="btn w-full fl
       :'Hubungkan GitHub Gist untuk pantau otomatis';
   const devWaUrl='https://wa.me/6281528416232?text='+encodeURIComponent('Halo Developer, saya ingin melaporkan saran/bug pada aplikasi Tabungan Imbal Hasil: ');
   const bugBtn=`<a href="${devWaUrl}" target="_blank" rel="noopener" class="btn w-full flex items-center gap-3" style="text-align:left;text-decoration:none" onclick="closeM()"><span style="color:var(--pri);flex:none">${ic('bug',18)}</span><span class="min-w-0 flex-1"><span class="block">Laporkan Saran &amp; Bug</span><span class="block text-[11px] font-normal mu">Langsung ke WhatsApp developer (081528416232)</span></span></a>`;
-  modal('Menu',`<div class="grid gap-2">${dbBtn}${it('game','Game Matematika','openMath()','Asah hitung cepat: Mudah, Sedang, Sulit')}${it('cloud',vwLbl,'openViewerModal()',vwSub)}${it('chat','Kak Saku AI','openAI()','Pendamping menabung offline')}${bugBtn}${it('info','Tentang aplikasi','about()')}</div>`)}
+  modal('Menu',`<div class="grid gap-2">${dbBtn}${it('game','Permainan','openGames()','Game Matematika &amp; Catur')}${it('cloud',vwLbl,'openViewerModal()',vwSub)}${it('chat','Kak Saku AI','openAI()','Pendamping menabung offline')}${bugBtn}${it('info','Tentang aplikasi','about()')}</div>`)}
 
 const QCH=['Evaluasi tabunganku','Kapan target tercapai?','Simulasi nabung 5rb/hari','Cek kebiasaanku','Apa itu bunga majemuk?'];
 function streakDays(){const lt=S.hist.filter(h=>h.type==='tarik').reduce((a,h)=>Math.max(a,h.ts),0),f0=S.hist.length?Math.min(...S.hist.map(h=>h.ts)):vnow();return Math.max(0,Math.floor((vnow()-(lt||f0))/864e5))}
@@ -1019,7 +1019,7 @@ function openAI(){
   if($('ai'))return;
   if(!ui.ai||!ui.ai.length)ui.ai=[{r:'a',h:aiHello()}];
   const d=document.createElement('div');d.id='ai';d.className='fixed inset-0 z-50 flex items-end sm:items-center justify-center';d.style.background='rgba(5,15,20,.6)';
-  d.innerHTML=`<div class="card aip flex flex-col w-full sm:max-w-lg" style="height:min(88vh,680px);padding-bottom:env(safe-area-inset-bottom,0px)"><div class="flex items-center justify-between p-4" style="border-bottom:1px solid var(--ln)"><div><p class="font-extrabold">Kak Saku AI</p><p class="text-xs mu">Pendamping menabung · jalan offline</p></div><div class="flex gap-2"><button class="btn" style="padding:.35rem .7rem" onclick="aiReset()">Reset</button><button class="btn ib" onclick="closeAI()" aria-label="Tutup">${ic('x')}</button></div></div><div id="aiM" class="flex-1 overflow-auto p-3 space-y-2"></div><div class="flex gap-2 overflow-x-auto px-3 pb-2">${QCH.map(c=>`<button class="chip whitespace-nowrap" onclick="aiSend('${c}')">${c}</button>`).join('')}</div><div class="flex gap-2 p-3"><input id="aiI" class="inp" placeholder="Ketik pertanyaanmu…" onkeydown="if(event.key==='Enter')aiSend()"><button class="btn pri" onclick="aiSend()">Kirim</button></div></div>`;
+  d.innerHTML=`<div class="card aip sheet-card flex flex-col w-full sm:max-w-lg" style="height:min(88dvh,680px);padding-bottom:env(safe-area-inset-bottom,0px)"><div class="flex items-center justify-between p-4" style="border-bottom:1px solid var(--ln)"><div><p class="font-extrabold">Kak Saku AI</p><p class="text-xs mu">Pendamping menabung · jalan offline</p></div><div class="flex gap-2"><button class="btn" style="padding:.35rem .7rem" onclick="aiReset()">Reset</button><button class="btn ib" onclick="closeAI()" aria-label="Tutup">${ic('x')}</button></div></div><div id="aiM" class="flex-1 overflow-auto p-3 space-y-2"></div><div class="flex gap-2 overflow-x-auto px-3 pb-2">${QCH.map(c=>`<button class="chip whitespace-nowrap" onclick="aiSend('${c}')">${c}</button>`).join('')}</div><div class="flex gap-2 p-3"><input id="aiI" class="inp" placeholder="Ketik pertanyaanmu…" onkeydown="if(event.key==='Enter')aiSend()"><button class="btn pri" onclick="aiSend()">Kirim</button></div></div>`;
   document.body.appendChild(d);aiRender()}
 function aiRender(){const m=$('aiM');if(!m)return;
   m.innerHTML=ui.ai.map(x=>`<div class="flex ${x.r==='u'?'justify-end':'justify-start'}"><div class="text-sm px-3 py-2" style="max-width:85%;border-radius:1rem;${x.r==='u'?'background:var(--pri);color:var(--onpri)':'background:var(--in)'}">${x.h}</div></div>`).join('')+(ui.aiT?'<p class="text-xs mu px-1">Kak Saku sedang mengetik…</p>':'');
@@ -1076,7 +1076,7 @@ function voidTx(i){if(isView())return;const h=S.hist[i],p=getP(h.pid);if(!p)retu
 function modal(title,body,ok,label,cls){
   ui.repPid=null;ui.repDef=false;ui.repSelKey='';ui.repLastKey='';
   const m=$('modal');
-  m.innerHTML=`<div class="card w-full max-w-md p-5 m-4" style="max-height:88vh;overflow:auto"><h3 class="font-extrabold text-lg mb-3">${title}</h3><div class="space-y-3">${body}</div><p id="err" class="text-sm mt-2" style="color:var(--bad)"></p><div class="flex gap-2 mt-4"><button class="btn flex-1" onclick="closeM()">${ok?'Batal':'Tutup'}</button>${ok?`<button id="okb" class="btn ${cls||'pri'} flex-1">${label||'Simpan'}</button>`:''}</div></div>`;
+  m.innerHTML=`<div class="card modal-card"><h3 class="font-extrabold text-lg mb-3">${title}</h3><div class="space-y-3">${body}</div><p id="err" class="text-sm mt-2" style="color:var(--bad)"></p><div class="flex gap-2 mt-4"><button class="btn flex-1" onclick="closeM()">${ok?'Batal':'Tutup'}</button>${ok?`<button id="okb" class="btn ${cls||'pri'} flex-1">${label||'Simpan'}</button>`:''}</div></div>`;
   m.classList.remove('hidden');m.classList.add('flex');
   if(ok)$('okb').onclick=()=>{const r=ok();if(typeof r==='string'&&r)$('err').textContent=r;else if(r!==false)closeM()};
 }
@@ -1999,7 +1999,7 @@ function openMath(){
   const d=document.createElement('div');
   d.id='mg';d.className='fixed inset-0 z-50 flex items-end sm:items-center justify-center';
   d.style.background='rgba(5,15,20,.6)';
-  d.innerHTML=`<div class="card aip flex flex-col w-full sm:max-w-md p-5" style="max-height:90vh;overflow:auto;padding-bottom:calc(1.25rem + env(safe-area-inset-bottom,0px))">
+  d.innerHTML=`<div class="card aip sheet-card flex flex-col w-full sm:max-w-md p-5">
     <div class="flex items-center justify-between gap-2 pb-3 mb-3" style="border-bottom:1px solid var(--ln)">
       <div class="flex items-center gap-2"><span style="color:var(--pri)">${ic('game',20)}</span><div><p class="font-extrabold leading-tight">Game Matematika</p><p class="text-[11px] mu">Latihan hitung cepat</p></div></div>
       <button type="button" class="btn ib" onclick="closeMath()" aria-label="Tutup">${ic('x')}</button>
@@ -2771,7 +2771,7 @@ function openDebts(tab,editId){
     d.id='debtM';
     d.className='fixed inset-0 z-50 flex items-end sm:items-center justify-center';
     d.style.background='rgba(5,15,20,.68)';
-    d.innerHTML=`<div class="card aip flex flex-col w-full sm:max-w-lg p-5" style="max-height:90vh;overflow:auto;padding-bottom:calc(1.25rem + env(safe-area-inset-bottom,0px))">
+    d.innerHTML=`<div class="card aip sheet-card flex flex-col w-full sm:max-w-lg p-5">
       <div class="flex items-center justify-between gap-2 pb-3 mb-3" style="border-bottom:1px solid var(--ln)">
         <div class="flex items-center gap-2">
           <span style="color:var(--pri)">${ic('ledger',20)}</span>
@@ -3096,7 +3096,7 @@ function checkDueAlerts(opts={}){
   if($('debtAlert')&&!opts.forceOpen)return false;
   if(!opts.forceOpen){
     const mOpen=$('modal')&&!$('modal').classList.contains('hidden');
-    if(mOpen||$('ai')||$('mg')||$('debtM'))return false;
+    if(mOpen||$('ai')||$('mg')||$('cg')||$('gh')||$('debtM'))return false;
   }
   const list=getDueDebts(!!opts.includeAck);
   if(opts.firstId!=null){
@@ -3270,7 +3270,7 @@ function showCurrentDebtAlert(){
     el.style.cssText='z-index:58;background:rgba(5,10,16,.78)';
     document.body.appendChild(el);
   }
-  el.innerHTML=`<div class="card w-full max-w-md p-5 m-4 space-y-3" style="max-height:90vh;overflow:auto;border-top:4px solid ${col}">
+  el.innerHTML=`<div class="card modal-card space-y-3" style="border-top:4px solid ${col}">
     <div class="flex items-center justify-between gap-2">
       <span class="pill flex items-center gap-1.5" style="background:${bg};color:${col};border:1px solid ${bd}">${ic('alert',12)}<span>${isH?'HUTANG JATUH TEMPO':'PIUTANG JATUH TEMPO'}</span></span>
       ${stepTxt}
@@ -3293,6 +3293,25 @@ function showCurrentDebtAlert(){
   </div>`;
 
   if(!isH&&d.wa)startDebtWaTimer(d);
+}
+
+function syncDeviceMode(){
+  const r=document.documentElement;
+  if(!r)return;
+  const vw=window.innerWidth||r.clientWidth||360;
+  const sw=Math.min(screen.width||vw,screen.height||vw);
+  const coarse=!!(window.matchMedia&&window.matchMedia('(pointer:coarse)').matches);
+  const noHover=!!(window.matchMedia&&window.matchMedia('(hover:none)').matches);
+  const hasTouch=coarse||noHover||(navigator.maxTouchPoints||0)>0;
+  const uaMob=/Android|iPhone|iPod|Mobile/i.test(navigator.userAgent||'');
+  const isPhoneDesktop=hasTouch&&vw>=760&&((sw>0&&sw<=540)||(sw>0&&vw/sw>=1.55)||(uaMob&&(coarse||noHover)));
+  const mode=isPhoneDesktop?'touch-desktop':vw<768?'mobile':vw<1024?'tablet':'desktop';
+  if(r.getAttribute('data-device')!==mode)r.setAttribute('data-device',mode);
+}
+let _devRaf=0;
+function scheduleDeviceMode(){
+  if(_devRaf)return;
+  _devRaf=requestAnimationFrame(()=>{_devRaf=0;syncDeviceMode()});
 }
 
 function tick(){
@@ -3323,8 +3342,11 @@ function tick(){
   const dd=Math.floor(d/864e5);d%=864e5;
   $('dCd').textContent=(dd?dd+' hari ':'')+p2(Math.floor(d/36e5))+':'+p2(Math.floor(d%36e5/6e4))+':'+p2(Math.floor(d%6e4/1e3));
 }
-load();document.querySelectorAll('[data-i]').forEach(e=>e.innerHTML=ic(e.dataset.i,+e.dataset.s||18));applyTheme();catchUp();evalAllBadges({silent:true,backfill:false});save();render();enterTab(1);tick();checkViewerHash().then(v=>{if(!v)setTimeout(()=>checkDueAlerts(),350)});
+syncDeviceMode();load();document.querySelectorAll('[data-i]').forEach(e=>e.innerHTML=ic(e.dataset.i,+e.dataset.s||18));applyTheme();catchUp();evalAllBadges({silent:true,backfill:false});save();render();enterTab(1);tick();checkViewerHash().then(v=>{if(!v)setTimeout(()=>checkDueAlerts(),350)});
 setInterval(tick,1000);
+window.addEventListener('resize',scheduleDeviceMode,{passive:true});
+window.addEventListener('orientationchange',scheduleDeviceMode,{passive:true});
+if(window.visualViewport)window.visualViewport.addEventListener('resize',scheduleDeviceMode,{passive:true});
 window.addEventListener('hashchange',()=>{checkViewerHash()});
 window.addEventListener('beforeprint',()=>{
   const a=$('printArea');
@@ -3339,4 +3361,173 @@ document.addEventListener('visibilitychange',()=>{
   else if(isView()&&ui.viewGistId){tick();if(Date.now()-(ui.viewCheckedAt||0)>15000)refreshGistViewer(false)}
   else{tick();if(evalAllBadges().length)render();if(GC&&GC.token&&GC.gistId&&GC.pending)syncToGist({force:false,quiet:true});checkDueAlerts()}
 });
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('debtAlert'))dismissDebtAlert();else if($('debtM'))closeDebts();else if($('mg'))closeMath();else if($('ai'))closeAI();else if(!$('modal').classList.contains('hidden'))closeM()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('debtAlert'))dismissDebtAlert();else if($('debtM'))closeDebts();else if($('cg'))closeChess();else if($('gh'))closeGames();else if($('mg'))closeMath();else if($('ai'))closeAI();else if(!$('modal').classList.contains('hidden'))closeM()}});
+
+/* ===== PERMAINAN: mesin catur (ruang nama CHE) ===== */
+const CHE=(()=>{
+const V={p:100,n:320,b:330,r:500,q:900,k:0};
+const DIR=[[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
+const KN=[[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
+const D={n:KN,k:DIR,q:DIR,b:DIR.filter(x=>x[0]&&x[1]),r:DIR.filter(x=>!x[0]||!x[1])};
+const inb=(r,c)=>r>=0&&r<8&&c>=0&&c<8,isW=p=>p==p.toUpperCase();
+let dl=0,nodes=0;
+function att(b,sq,byW){
+ const r=sq>>3,c=sq&7,pr=byW?r+1:r-1;
+ if(pr>=0&&pr<8)for(const dc of[-1,1])if(inb(pr,c+dc)&&b[pr*8+c+dc]==(byW?'P':'p'))return true;
+ for(const[dr,dc]of KN)if(inb(r+dr,c+dc)&&b[(r+dr)*8+c+dc]==(byW?'N':'n'))return true;
+ for(const[dr,dc]of DIR)if(inb(r+dr,c+dc)&&b[(r+dr)*8+c+dc]==(byW?'K':'k'))return true;
+ for(const[dr,dc]of DIR){let rr=r+dr,cc=c+dc;
+  while(inb(rr,cc)){const x=b[rr*8+cc];
+   if(x){const l=x.toLowerCase();if(isW(x)==byW&&(l=='q'||(l=='r'&&(!dr||!dc))||(l=='b'&&dr&&dc)))return true;break}
+   rr+=dr;cc+=dc}}
+ return false}
+function gen(s){
+ const b=s.b,w=s.t=='w',out=[];
+ for(let i=0;i<64;i++){
+  const p=b[i];if(!p||isW(p)!=w)continue;
+  const r=i>>3,c=i&7,t=p.toLowerCase(),add=(to,x)=>out.push({f:i,t:to,...x});
+  if(t=='p'){
+   const d=w?-1:1,last=w?0:7,pm=(to,x)=>add(to,(to>>3)==last?{pr:w?'Q':'q',...x}:x);
+   if(inb(r+d,c)&&!b[(r+d)*8+c]){pm((r+d)*8+c);
+    if(r==(w?6:1)&&!b[(r+2*d)*8+c])add((r+2*d)*8+c)}
+   for(const dc of[-1,1]){if(!inb(r+d,c+dc))continue;const to=(r+d)*8+c+dc;
+    if(b[to]&&isW(b[to])!=w)pm(to);else if(to==s.e)pm(to,{ep:1})}
+   continue}
+  for(const[dr,dc]of D[t]){let rr=r+dr,cc=c+dc;
+   while(inb(rr,cc)){const to=rr*8+cc,x=b[to];
+    if(!x)add(to);else{if(isW(x)!=w)add(to);break}
+    if(t=='n'||t=='k')break;rr+=dr;cc+=dc}}
+  if(t=='k'&&i==(w?60:4)&&!att(b,i,!w)){
+   const B=w?56:0,R=w?'R':'r';
+   if(s.c.includes(w?'K':'k')&&b[B+7]==R&&!b[B+5]&&!b[B+6]&&!att(b,B+5,!w)&&!att(b,B+6,!w))add(B+6,{cs:1});
+   if(s.c.includes(w?'Q':'q')&&b[B]==R&&!b[B+1]&&!b[B+2]&&!b[B+3]&&!att(b,B+3,!w)&&!att(b,B+2,!w))add(B+2,{cs:1})}}
+ return out}
+function mk(s,m){
+ const b=s.b.slice(),p=b[m.f],w=isW(p);
+ b[m.t]=m.pr||p;b[m.f]=null;
+ if(m.ep)b[m.t+(w?8:-8)]=null;
+ if(m.cs){if(m.t>m.f){b[m.t-1]=b[m.t+1];b[m.t+1]=null}else{b[m.t+1]=b[m.t-2];b[m.t-2]=null}}
+ let c=s.c;
+ if(p=='K')c=c.replace(/[KQ]/g,'');if(p=='k')c=c.replace(/[kq]/g,'');
+ const R={0:'q',7:'k',56:'Q',63:'K'};
+ for(const x of[m.f,m.t])if(R[x])c=c.replace(R[x],'');
+ const e=p.toLowerCase()=='p'&&Math.abs(m.t-m.f)==16?(m.f+m.t)/2:-1;
+ return{b,t:w?'b':'w',c,e}}
+const inChk=s=>att(s.b,s.b.indexOf(s.t=='w'?'K':'k'),s.t!='w');
+const legal=s=>gen(s).filter(m=>{const n=mk(s,m);return !att(n.b,n.b.indexOf(s.t=='w'?'K':'k'),s.t!='w')});
+function ev(s){
+ let v=0;
+ for(let i=0;i<64;i++){const p=s.b[i];if(!p)continue;
+  const l=p.toLowerCase(),w=isW(p),r=i>>3,c=i&7,d=Math.abs(r-3.5)+Math.abs(c-3.5);
+  let x=V[l];
+  if(l=='n'||l=='b')x+=(7-d)*4;else if(l=='p')x+=(w?6-r:r-1)*8+(7-d)*2;
+  v+=w?x:-x}
+ return s.t=='w'?v:-v}
+function nm(s,d,a,bt){
+ if(++nodes%1500==0&&Date.now()>dl)throw 0;
+ const ms=legal(s);
+ if(!ms.length)return inChk(s)?-99999-d:0;
+ if(!d)return ev(s);
+ const sc=m=>(s.b[m.t]?V[s.b[m.t].toLowerCase()]*10-V[s.b[m.f].toLowerCase()]:0)+(m.pr?800:0);
+ ms.sort((x,y)=>sc(y)-sc(x));
+ for(const m of ms){const v=-nm(mk(s,m),d-1,-bt,-a);if(v>=bt)return bt;if(v>a)a=v}
+ return a}
+function pick(s,lv){
+ const ms=legal(s);if(!ms.length)return null;
+ if(lv=='mudah'){const cp=ms.filter(m=>s.b[m.t]);const L=cp.length&&Math.random()<.4?cp:ms;return L[Math.random()*L.length|0]}
+ const dp={sedang:2,susah:3,tersulit:4}[lv],jit=lv=='sedang'?60:0;
+ dl=Date.now()+(lv=='tersulit'?4500:3000);nodes=0;
+ let best=ms[0];const list=ms.slice().sort(()=>Math.random()-.5);
+ for(let d=1;d<=dp;d++){
+  let bm=null,bv=-1e9;
+  try{for(const m of list){
+   const v=-nm(mk(s,m),d-1,-1e9,jit?1e9:-bv)+(jit?(Math.random()-.5)*jit:0);
+   if(v>bv){bv=v;bm=m}}}catch(e){break}
+  best=bm;list.splice(list.indexOf(bm),1);list.unshift(bm)}
+ return best}
+function start(){const b=[];for(const ch of'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR')if(ch!='/'){if(/\d/.test(ch))for(let k=0;k<+ch;k++)b.push(null);else b.push(ch)}
+ return{b,t:'w',c:'KQkq',e:-1}}
+return{legal,mk,inChk,pick,start,isW}})();
+
+/* ===== PERMAINAN: hub game + tampilan catur ===== */
+IC.chess='<circle cx="12" cy="7" r="3"/><path d="M9.5 12h5M10 12c0 3-2 4-2 7h8c0-3-2-4-2-7M6.5 20h11"/>';
+(()=>{
+const q=id=>document.getElementById(id),GL={p:'♟︎',n:'♞',b:'♝',r:'♜',q:'♛',k:'♚'};
+let C,S,hist,sel,mv,lastM,over,busy,gid=0;
+const cfg=()=>Object.assign({mode:'bot',lvl:'sedang',side:'w'},PF.chess||{});
+const vsBot=()=>C.mode=='bot',botSide=()=>C.side=='w'?'b':'w';
+const opt=(arr,v)=>arr.map(([k,t])=>`<option value="${k}"${k==v?' selected':''}>${t}</option>`).join('');
+const sheet=(id,inner)=>{const d=document.createElement('div');d.id=id;d.className='fixed inset-0 z-50 flex items-end sm:items-center justify-center';d.style.background='rgba(5,15,20,.6)';d.innerHTML=`<div class="card aip sheet-card flex flex-col w-full sm:max-w-md p-5">${inner}</div>`;document.body.appendChild(d)};
+
+window.openGames=()=>{
+ if(q('gh'))return;
+ const g=(i,t,s,f)=>`<button type="button" class="card p-3.5 text-left w-full flex items-center gap-3 cursor-pointer" style="background:var(--in)" onclick="${f}"><span style="color:var(--pri);flex:none">${ic(i,22)}</span><span class="min-w-0 flex-1"><b class="text-sm block">${t}</b><span class="text-xs mu block">${s}</span></span></button>`;
+ sheet('gh',`<div class="flex items-center justify-between gap-2 pb-3 mb-3" style="border-bottom:1px solid var(--ln)">
+  <div class="flex items-center gap-2"><span style="color:var(--pri)">${ic('game',20)}</span><div><p class="font-extrabold leading-tight">Permainan</p><p class="text-[11px] mu">Pilih game yang mau dimainkan</p></div></div>
+  <button type="button" class="btn ib" onclick="closeGames()" aria-label="Tutup">${ic('x')}</button></div>
+  <div class="grid gap-2.5">${g('game','Game Matematika','Asah hitung cepat: Mudah, Sedang, Sulit',"closeGames();openMath()")}${g('chess','Catur','1 vs 1 atau lawan bot: Mudah, Sedang, Susah, Tersulit',"closeGames();openChess()")}</div>`)};
+window.closeGames=()=>{const d=q('gh');if(d)d.remove()};
+
+window.openChess=()=>{
+ if(q('cg'))return;
+ C=cfg();
+ sheet('cg',`<div class="flex items-center justify-between gap-2 pb-3 mb-3" style="border-bottom:1px solid var(--ln)">
+  <div class="flex items-center gap-2"><button type="button" class="btn ib" onclick="closeChess();openGames()" aria-label="Kembali ke Permainan">${ic('back')}</button><span style="color:var(--pri)">${ic('chess',20)}</span><div><p class="font-extrabold leading-tight">Catur</p><p class="text-[11px] mu">Ketuk bidak, lalu ketuk tujuan</p></div></div>
+  <button type="button" class="btn ib" onclick="closeChess()" aria-label="Tutup">${ic('x')}</button></div>
+  <div class="space-y-3">
+  <div class="grid grid-cols-3 gap-2">
+   <label class="text-[11px] mu">Mode<select id="cgM" class="inp text-xs mt-1">${opt([['bot','Lawan Bot'],['2','1 vs 1']],C.mode)}</select></label>
+   <label class="text-[11px] mu">Level bot<select id="cgL" class="inp text-xs mt-1">${opt([['mudah','Mudah'],['sedang','Sedang'],['susah','Susah'],['tersulit','Tersulit']],C.lvl)}</select></label>
+   <label class="text-[11px] mu">Kamu main<select id="cgS" class="inp text-xs mt-1">${opt([['w','Putih'],['b','Hitam']],C.side)}</select></label>
+  </div>
+  <p id="cgT" class="text-sm font-bold" style="min-height:2.6em" aria-live="polite"></p>
+  <div id="cgBd"></div>
+  <div class="grid grid-cols-2 gap-2"><button id="cgU" type="button" class="btn text-sm">Langkah balik</button><button id="cgN" type="button" class="btn pri text-sm">Game baru</button></div>
+  <p class="text-[11px] mu">Pion yang sampai ujung otomatis jadi ratu. Rokade dan en passant didukung. Level Tersulit bisa berpikir beberapa detik.</p></div>`);
+ q('cgM').onchange=q('cgS').onchange=()=>{save();init()};
+ q('cgL').onchange=save;q('cgN').onclick=init;
+ q('cgU').onclick=()=>{
+  if(busy||!hist.length)return;
+  S=hist.pop();if(vsBot()&&S.t==botSide()&&hist.length)S=hist.pop();
+  sel=-1;mv=[];lastM=null;over=false;render();botMove()};
+ init()};
+window.closeChess=()=>{gid++;const d=q('cg');if(d)d.remove()};
+
+function save(){C={mode:q('cgM').value,lvl:q('cgL').value,side:q('cgS').value};PF.chess=C;savePF();q('cgL').disabled=q('cgS').disabled=!vsBot()}
+function init(){
+ gid++;C={mode:q('cgM').value,lvl:q('cgL').value,side:q('cgS').value};
+ S=CHE.start();hist=[];sel=-1;mv=[];lastM=null;over=false;busy=false;
+ q('cgL').disabled=q('cgS').disabled=!vsBot();
+ render();botMove()}
+function status(){
+ const ms=CHE.legal(S),n=S.t=='w'?'Putih':'Hitam';
+ if(!ms.length){over=true;return CHE.inChk(S)?`<span style="color:var(--ok)">Skakmat! ${S.t=='w'?'Hitam':'Putih'} menang 🎉</span>`:'Remis: tidak ada langkah legal (stalemate) 🤝'}
+ if(busy)return '<span class="mu">Bot sedang berpikir… 🤔</span>';
+ const ck=CHE.inChk(S);
+ return `Giliran ${n}`+(ck?' <span style="color:var(--bad)">— Skak!</span>':'')}
+function render(){
+ q('cgT').innerHTML=status();
+ const flip=vsBot()&&C.side=='b',bd=q('cgBd'),kp=CHE.inChk(S)?S.b.indexOf(S.t=='w'?'K':'k'):-1;
+ bd.innerHTML='';
+ for(let k=0;k<64;k++){
+  const i=flip?63-k:k,p=S.b[i],el=document.createElement('div'),t=mv.find(m=>m.t==i);
+  el.className='cg-sq '+(((i>>3)+(i&7))%2?'cg-d':'cg-l')+(lastM&&(lastM.f==i||lastM.t==i)?' cg-last':'')+(i==sel?' cg-sel':'')+(i==kp?' cg-chk':'')+(t?(p||t.ep?' cg-dot cg-cap':' cg-dot'):'');
+  if(p){const s=document.createElement('span');s.textContent=GL[p.toLowerCase()];s.className=CHE.isW(p)?'cg-w':'cg-b';el.appendChild(s)}
+  el.onclick=()=>tap(i);bd.appendChild(el)}
+ q('cgU').disabled=busy||!hist.length}
+function tap(i){
+ if(over||busy||(vsBot()&&S.t==botSide()))return;
+ const m=sel>=0&&mv.find(x=>x.t==i);
+ if(m){play(m);return}
+ const p=S.b[i];
+ if(p&&CHE.isW(p)==(S.t=='w')){sel=i;mv=CHE.legal(S).filter(x=>x.f==i)}else{sel=-1;mv=[]}
+ render()}
+function play(m){hist.push(S);S=CHE.mk(S,m);lastM=m;sel=-1;mv=[];render();botMove()}
+function botMove(){
+ if(over||!vsBot()||S.t!=botSide())return;
+ busy=true;render();const g=gid;
+ setTimeout(()=>{
+  if(g!=gid||!q('cg'))return;
+  const m=CHE.pick(S,q('cgL').value);busy=false;
+  if(m)play(m);else render()},80)}
+})();
