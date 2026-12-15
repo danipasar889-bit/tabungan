@@ -22,10 +22,10 @@
           </span>
           <div class="min-w-0">
             <span class="brand block truncate leading-tight">Tabungan Imbal Hasil</span>
-            <span class="text-[10px] mu block leading-tight">Ramadhani mubarak</span>
+            <span class="text-[10px] mu block truncate leading-tight">Ramadhani mubarak</span>
           </div>
         </div>
-        <div class="flex items-center gap-1.5 flex-none">
+        <div class="topbar-act flex items-center gap-1.5 flex-none">
           <button id="eye" type="button" class="btn ib" onclick="togglePriv()" aria-label="Sembunyikan atau tampilkan saldo"></button>
           <button type="button" class="btn ib" onclick="openCalc()" aria-label="Kalkulator" data-i="calc" data-s="18"></button>
           <button id="thBtn" type="button" class="btn ib hidden" onclick="toggleTheme()" aria-label="Tema"></button>
@@ -35,7 +35,7 @@
       </div>
     </header>
 
-    <!-- Layout Shell: Desktop Sidebar + Main Content -->
+    <!-- Layout Shell: Adaptive Navigation + Main Content -->
     <div class="shell-body">
       <aside class="side-nav" aria-label="Navigasi utama">
         <nav id="nav" class="nav-wrap"></nav>
@@ -46,51 +46,56 @@
         <div id="viewBar" class="vbar hidden"></div>
 
         <!-- TAB 1: RINGKASAN -->
-        <section id="p1" class="space-y-3">
-          <div class="hero p-4 sm:p-5 space-y-3.5">
-            <div class="flex items-start justify-between gap-3">
-              <div class="min-w-0">
-                <p class="text-[11px] uppercase tracking-wider font-bold mu">Total Saldo</p>
-                <p id="dTotal" class="num text-3xl sm:text-4xl font-extrabold mt-0.5 tracking-tight">Rp0</p>
+        <section id="p1" class="dash-grid">
+          <div class="dash-main space-y-3">
+            <div class="hero p-4 sm:p-5 space-y-3.5">
+              <div class="hero-head flex items-start justify-between gap-3">
+                <div class="min-w-0 flex-1">
+                  <p class="text-[11px] uppercase tracking-wider font-bold mu">Total Saldo</p>
+                  <p id="dTotal" class="num hero-total font-extrabold mt-0.5 tracking-tight break-words">Rp0</p>
+                </div>
+                <div id="dBadge" class="hero-pill text-right flex-none">
+                  <p id="dCd" class="num text-xs font-extrabold" style="color:var(--pri)">00:00:00</p>
+                  <p id="dHour" class="text-[10px] mu">setiap jam 01:00</p>
+                </div>
               </div>
-              <div id="dBadge" class="hero-pill text-right flex-none">
-                <p id="dCd" class="num text-xs font-extrabold" style="color:var(--pri)">00:00:00</p>
-                <p id="dHour" class="text-[10px] mu">setiap jam 01:00</p>
+
+              <div class="grid grid-cols-2 gap-2">
+                <div class="hero-stat">
+                  <p class="text-[10px] mu">Estimasi imbal harian</p>
+                  <p id="dRate" class="num text-sm mt-0.5 break-words" style="color:var(--ok)">+Rp0 / hari</p>
+                </div>
+                <div id="dIntC" class="hero-stat">
+                  <p class="text-[10px] mu">Total imbal didapat</p>
+                  <p id="dInt" class="num text-sm mt-0.5 break-words">Rp0</p>
+                </div>
+              </div>
+
+              <p id="dHint" class="text-[11px] mu empty:hidden"></p>
+              <p id="dSim" class="text-[11px] empty:hidden" style="color:var(--am)"></p>
+
+              <div id="dAct" class="grid grid-cols-3 gap-2">
+                <button type="button" class="btn pri text-xs sm:text-sm flex items-center justify-center gap-1.5" onclick="addPocket()"><span data-i="plus" data-s="15"></span><span>Kantong</span></button>
+                <button type="button" class="btn text-xs sm:text-sm flex items-center justify-center gap-1.5" onclick="transfer()"><span data-i="swap" data-s="15"></span><span>Transfer</span></button>
+                <button type="button" class="btn calc-bar text-xs sm:text-sm flex items-center justify-center gap-1.5" onclick="openCalc()"><span data-i="calc" data-s="15"></span><span>Hitung</span></button>
+              </div>
+
+              <div class="pt-2 border-t" style="border-color:var(--ln)">
+                <div class="flex items-center justify-between text-[10px] mu mb-1">
+                  <span>Tren saldo 14 hari terakhir</span>
+                  <span style="color:var(--pri)">●</span>
+                </div>
+                <div id="sp"></div>
               </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-2">
-              <div class="hero-stat">
-                <p class="text-[10px] mu">Estimasi imbal harian</p>
-                <p id="dRate" class="num text-sm mt-0.5" style="color:var(--ok)">+Rp0 / hari</p>
-              </div>
-              <div id="dIntC" class="hero-stat">
-                <p class="text-[10px] mu">Total imbal didapat</p>
-                <p id="dInt" class="num text-sm mt-0.5">Rp0</p>
-              </div>
-            </div>
-
-            <p id="dHint" class="text-[11px] mu empty:hidden"></p>
-            <p id="dSim" class="text-[11px] empty:hidden" style="color:var(--am)"></p>
-
-            <div id="dAct" class="grid grid-cols-3 gap-2">
-              <button type="button" class="btn pri text-xs sm:text-sm flex items-center justify-center gap-1.5" onclick="addPocket()"><span data-i="plus" data-s="15"></span><span>Kantong</span></button>
-              <button type="button" class="btn text-xs sm:text-sm flex items-center justify-center gap-1.5" onclick="transfer()"><span data-i="swap" data-s="15"></span><span>Transfer</span></button>
-              <button type="button" class="btn calc-bar text-xs sm:text-sm flex items-center justify-center gap-1.5" onclick="openCalc()"><span data-i="calc" data-s="15"></span><span>Hitung</span></button>
-            </div>
-
-            <div class="pt-2 border-t" style="border-color:var(--ln)">
-              <div class="flex items-center justify-between text-[10px] mu mb-1">
-                <span>Tren saldo 14 hari terakhir</span>
-                <span style="color:var(--pri)">●</span>
-              </div>
-              <div id="sp"></div>
-            </div>
+            <div id="pt" class="grid grid-cols-3 gap-2"></div>
           </div>
 
-          <div id="pt" class="grid grid-cols-3 gap-2"></div>
-          <div id="ins" class="grid grid-cols-1 sm:grid-cols-3 gap-2"></div>
-          <div id="dn" class="card p-4"></div>
+          <div class="dash-side space-y-3">
+            <div id="ins" class="ins-grid"></div>
+            <div id="dn" class="card p-4"></div>
+          </div>
         </section>
 
         <!-- TAB 2: KANTONG & RIWAYAT TRANSAKSI -->
@@ -106,19 +111,19 @@
             </div>
           </div>
 
-          <div id="pockets" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+          <div id="pockets" class="pk-grid"></div>
 
           <!-- Riwayat Transaksi (tersembunyi & muncul bergiliran saat digulir) -->
           <div id="txSec" class="card tx-sec overflow-hidden">
             <div class="p-3.5 space-y-2.5 border-b" style="border-color:var(--ln)">
-              <div class="flex items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="min-w-0">
                   <h3 class="font-extrabold text-sm leading-tight">Riwayat Transaksi</h3>
                   <p id="txSub" class="text-[11px] mu">Gulir ke area ini untuk menampilkan</p>
                 </div>
                 <select id="tSel" class="inp text-xs flex-none" style="width:auto;padding:.38rem .58rem" aria-label="Filter penabung" onchange="ui.tp=this.value==='all'?'all':+this.value;renderTx()"></select>
               </div>
-              <div id="nf" class="flex items-center gap-2"></div>
+              <div id="nf" class="flex flex-wrap items-center gap-2"></div>
             </div>
             <div id="txCue" class="tx-cue hidden">
               <span class="tx-cue-dot"></span>
@@ -153,8 +158,10 @@
             </div>
           </div>
 
-          <div id="fh" class="card p-4"></div>
-          <div id="ch" class="card p-4"></div>
+          <div class="an-grid">
+            <div id="fh" class="card p-4"></div>
+            <div id="ch" class="card p-4"></div>
+          </div>
           <div id="rk2"></div>
         </section>
 
@@ -193,9 +200,9 @@
             </div>
           </div>
 
-          <div id="mPk" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+          <div id="mPk" class="pk-grid"></div>
 
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+          <div class="mgr-hist-grid">
             <div class="card overflow-hidden">
               <div class="p-3 border-b" style="border-color:var(--ln)">
                 <b class="text-sm">Pemasukan Fee Harian</b>
@@ -216,7 +223,7 @@
   </div>
 
   <!-- Overlays & Print Container (terpisah dari #appShell agar cetak/PDF tidak pernah blank) -->
-  <div id="modal" class="fixed inset-0 z-50 hidden items-center justify-center" style="background:rgba(4,7,12,.72);backdrop-filter:blur(4px)"></div>
+  <div id="modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center" style="background:rgba(4,7,12,.74);backdrop-filter:blur(4px)"></div>
   <div id="toast" role="status" aria-live="polite"></div>
   <div id="printArea" aria-hidden="true"></div>
 
