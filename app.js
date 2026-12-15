@@ -1,5 +1,5 @@
 const K='tabungan_bunga_v1';
-let S,ui={v:1,fp:'all',tp:'all',r2:'w',n2:{m:'m',c:0},chSel:null,mgrUnlocked:false,pinFail:0,pinLockUntil:0,badgeQ:[],badgeT:null,toastUntil:0,viewOnly:false,viewGen:0,viewCode:'',viewTrunc:false,viewGistId:'',viewEtag:'',viewRawBase:'',viewCheckedAt:0,viewOffline:false,viewLoading:false,viewIsPreview:false,gistSyncing:false,gistRequeue:false,gistErr:'',gistTimer:null,viewPollTimer:null,repPid:null,repDef:false,repSelKey:'',repLastKey:'',repCycleKey:'',printPid:null,printYm:'',debtTab:'all',debtView:'list',debtType:'hutang',debtEditId:null,daQ:[],daIdx:0,daCurId:null,daTimer:null,daEndAt:0,daCanceled:false,debtLastDay:'',realS:null,mg:null};
+let S,ui={v:1,fp:'all',tp:'all',r2:'w',n2:{m:'m',c:0},chSel:null,mgrUnlocked:false,pinFail:0,pinLockUntil:0,badgeQ:[],badgeT:null,toastUntil:0,viewOnly:false,viewGen:0,viewCode:'',viewTrunc:false,viewGistId:'',viewEtag:'',viewRawBase:'',viewCheckedAt:0,viewOffline:false,viewLoading:false,viewIsPreview:false,gistSyncing:false,gistRequeue:false,gistErr:'',gistTimer:null,viewPollTimer:null,repPid:null,repDef:false,repSelKey:'',repLastKey:'',repCycleKey:'',printPids:[],printYm:'',printSplit:true,lastRepPid:null,txIO:null,txMoreIO:null,txScrollFn:null,txQueue:[],txQueueT:null,txRows:[],txRendered:0,txRevealed:false,txStarted:false,debtTab:'all',debtView:'list',debtType:'hutang',debtEditId:null,daQ:[],daIdx:0,daCurId:null,daTimer:null,daEndAt:0,daCanceled:false,debtLastDay:'',realS:null,mg:null};
 const isView=()=>!!ui.viewOnly;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -272,6 +272,8 @@ function enterTab(n){
   renderNav();
   if(n===4)renderMgr();
   try{window.scrollTo(0,0)}catch(e){}
+  if(n===2)setTimeout(()=>setupTxReveal(),40);
+  else cleanupTxReveal();
 }
 function go(n){
   if(n===4){
@@ -297,6 +299,10 @@ function render(){
     const stTxt=ui.viewLoading?'Memperbarui…':ui.viewOffline?'Offline · data tersimpan':(ui.viewCheckedAt?'Dicek '+timeStr(ui.viewCheckedAt):'Live GitHub Gist');
     vb.innerHTML=`<div class="flex items-center gap-2 min-w-0"><span class="vdot" style="background:${dotCol}"></span><div class="min-w-0"><p class="font-extrabold text-xs sm:text-sm">Mode Penonton Live · Hanya Lihat</p><p class="mu text-[11px]">Data per ${shortDate(ui.viewGen)}, ${timeStr(ui.viewGen)} · ${stTxt} · Kode <b class="num">${esc(ui.viewCode)}</b></p></div></div><div class="flex gap-1.5 flex-none"><button type="button" class="btn text-[11px] flex items-center gap-1" style="padding:.3rem .6rem" ${ui.viewLoading?'disabled':''} onclick="refreshGistViewer(true)"><span class="${ui.viewLoading?'spin':''}" style="display:inline-flex">${ic('refresh',12)}</span><span>Perbarui</span></button><button type="button" class="btn text-[11px] flex items-center gap-1" style="padding:.3rem .6rem" onclick="exitViewerMode()">${ic('logout',12)}<span>Keluar</span></button></div>`;
   }else{vb.classList.add('hidden');vb.innerHTML=''}
+  const p2Add=$('p2AddBtn'),p2Rep=$('p2RepBtn'),pkCnt=$('pkCount');
+  if(p2Add)p2Add.classList.toggle('hidden',vw);
+  if(p2Rep)p2Rep.disabled=!S.pk.length;
+  if(pkCnt)pkCnt.textContent=S.pk.length?`${S.pk.length} kantong tabungan aktif`:'Belum ada kantong tabungan';
   const tot=S.pk.reduce((a,p)=>a+p.bal,0),it=S.pk.reduce((a,p)=>a+p.int,0);
   $('dTotal').textContent=rp(tot);$('dInt').textContent=rpSm(it,2);
   $('dHour').textContent='setiap jam '+hh();
@@ -305,32 +311,30 @@ function render(){
   $('dSim').textContent=days>0?'Mode uji coba: waktu dimajukan '+days+' hari.':'';
   $('pockets').innerHTML=S.pk.length?S.pk.map(p=>{
     const c=calc(p),r=rateOf(p),dr=r/100/365*(1-S.set.tax/100),y=p.bal*(Math.pow(1+dr,365)-1),pinM=!vw&&withdrawPinMode(p),g=pocketGameSummary(p.id);
-    return `<div class="card p-4" style="border-top:4px solid ${p.color||'#0f9d8a'}">
+    const bStyle=badgeStyleVars(g.cur);
+    return `<div class="pk-card" style="border-top:3.5px solid ${p.color||'#0f9d8a'}">
       <div class="flex justify-between items-start gap-2">
         <div class="min-w-0 flex-1">
           <div class="pk-head">
-            <p class="font-extrabold truncate">${p.icon||'🌱'} ${esc(p.name)}</p>
-            <button type="button" class="pk-badge" onclick="openBadgeGallery(${p.id})" title="${g.count}/${g.total} lencana · Ketuk untuk lihat galeri" aria-label="Lencana ${esc(g.level)} ${g.count} dari ${g.total}">${ic(g.cur.icon||'award',12)}<span>${esc(g.level)}</span><span class="mu font-bold">${g.count}/${g.total}</span></button>
+            <p class="font-extrabold text-sm sm:text-base truncate">${p.icon||'🌱'} ${esc(p.name)}</p>
+            <button type="button" class="pk-badge" style="${bStyle}" onclick="openBadgeGallery(${p.id})" title="${g.count}/${g.total} lencana · Ketuk untuk lihat galeri" aria-label="Lencana ${esc(g.level)} ${g.count} dari ${g.total}">${ic(g.cur.icon||'shield',12)}<span>${esc(g.level)}</span><span class="pk-badge-cnt num">${g.count}/${g.total}</span></button>
           </div>
-          <p class="text-xs mu mt-0.5">Bunga ${String(r).replace('.',',')}% per tahun${p.rate!=null?' (khusus)':''}</p>
+          <p class="text-[11px] mu mt-0.5">Imbal hasil ${String(r).replace('.',',')}% / tahun${p.rate!=null?' · khusus':''}</p>
         </div>
-        ${vw?'':`<button class="btn flex-none" style="padding:.25rem .6rem" onclick="editPocket(${p.id})" aria-label="Ubah">${ic('edit',16)}</button>`}
+        ${vw?'':`<button class="btn ib flex-none" style="padding:.3rem .45rem" onclick="editPocket(${p.id})" aria-label="Ubah">${ic('edit',15)}</button>`}
       </div>
-      <p class="num text-2xl font-extrabold mt-3">${rp(p.bal)}</p>${goalHtml(p)}${flowHtml(p)}
-      <div class="text-sm mt-2 space-y-1${r>0?'':' off-rate'}">
-        <p class="flex justify-between gap-2"><span class="mu">Bunga cair besok</span><b class="num" style="color:var(--ok)">+${rpSm(c.n,2)}</b></p>
-        <p class="flex justify-between gap-2"><span class="mu">Total bunga didapat</span><b class="num">${rpSm(p.int,2)}</b></p>
-        <p class="flex justify-between gap-2"><span class="mu">Estimasi bunga 1 tahun</span><b class="num">${rpSm(y,2)}</b></p>
+      <p class="num text-2xl font-extrabold mt-2.5">${rp(p.bal)}</p>${goalHtml(p)}${flowHtml(p)}
+      <div class="text-xs mt-2.5 pt-2 border-t space-y-1${r>0?'':' off-rate'}" style="border-color:var(--ln)">
+        <p class="flex justify-between gap-2"><span class="mu">Imbal cair besok</span><b class="num" style="color:var(--ok)">+${rpSm(c.n,2)}</b></p>
+        <p class="flex justify-between gap-2"><span class="mu">Total imbal didapat</span><b class="num">${rpSm(p.int,2)}</b></p>
+        <p class="flex justify-between gap-2"><span class="mu">Estimasi 1 tahun</span><b class="num">${rpSm(y,2)}</b></p>
       </div>
-      ${r>0?'':'<p class="text-[11px] mu mt-2">Bunga 0% — aktifkan di Pengaturan jika ingin simulasi bunga</p>'}
-      <div class="flex items-center justify-end gap-2 mt-3 pt-2.5 border-t text-xs" style="border-color:var(--ln)">
-        <button type="button" class="lnk flex items-center gap-1 whitespace-nowrap" onclick="openReport(${p.id})">${ic('doc',13)}<span>Lihat Rapor</span></button>
-      </div>
+      ${r>0?'':'<p class="text-[11px] mu mt-1.5">Imbal hasil 0% — aktifkan di Pengaturan bila ingin simulasi</p>'}
       ${vw?'':`<div class="flex gap-2 mt-3">
-        <button class="btn ok flex-1" onclick="money(${p.id},1)">Setor</button>
-        <button class="btn flex-1 flex items-center justify-center gap-1.5" onclick="money(${p.id},-1)">${pinM?ic('lock',14):''}<span>Tarik</span></button>
+        <button class="btn ok flex-1 text-xs sm:text-sm" onclick="money(${p.id},1)">Setor</button>
+        <button class="btn flex-1 text-xs sm:text-sm flex items-center justify-center gap-1.5" onclick="money(${p.id},-1)">${pinM?ic('lock',13):''}<span>Tarik</span></button>
       </div>`}
-    </div>`}).join(''):`<div class="card p-6 text-center sm:col-span-2 lg:col-span-3"><p class="font-bold">Belum ada tabungan</p><p class="mu text-sm mt-1">${vw?'Belum ada kantong tabungan pada data yang dibagikan.':'Tekan “+ Kantong”, beri nama, lalu mulai menyetor.'}</p></div>`;
+    </div>`}).join(''):`<div class="card p-6 text-center sm:col-span-2 lg:col-span-3"><p class="font-bold">Belum ada tabungan</p><p class="mu text-sm mt-1">${vw?'Belum ada kantong tabungan pada data yang dibagikan.':'Tekan “+ Baru”, beri nama, lalu mulai menyetor.'}</p></div>`;
   renderTx();renderFin();renderExtra();if($('debtM')&&ui.debtView==='list'&&!isView())renderDebtsList();
 }
 
@@ -350,7 +354,135 @@ function navHtml(k,modes){
   const n=ui[k],ok=navAhead(n);
   return (modes?`<select class="inp" style="width:auto" onchange="navMode('${k}',this.value)">${[['m','Bulanan'],['d','Harian'],['y','Tahunan'],['all','Semua waktu']].map(o=>`<option value="${o[0]}"${n.m===o[0]?' selected':''}>${o[1]}</option>`).join('')}</select>`:'')+(n.m==='all'?'':`<button class="btn" onclick="navStep('${k}',-1)" aria-label="Sebelumnya">‹</button><b class="flex-1 text-center text-sm">${navLabel(n)}</b><button class="btn" ${ok?'':'disabled'} onclick="navStep('${k}',1)" aria-label="Berikutnya">›</button>`);
 }
+function cleanupTxReveal(){
+  if(ui.txIO){try{ui.txIO.disconnect()}catch(e){}ui.txIO=null}
+  if(ui.txMoreIO){try{ui.txMoreIO.disconnect()}catch(e){}ui.txMoreIO=null}
+  if(ui.txScrollFn){window.removeEventListener('scroll',ui.txScrollFn);ui.txScrollFn=null}
+  clearTimeout(ui.txQueueT);ui.txQueueT=null;
+  ui.txQueue=[];
+}
+function flushTxQueue(){
+  if(!ui.txQueue.length){ui.txQueueT=null;return}
+  const el=ui.txQueue.shift();
+  if(el&&el.isConnected&&!el.classList.contains('tx-show')){
+    el.classList.add('tx-show');
+    if(!ui.txRevealed){
+      ui.txRevealed=true;
+      const cue=$('txCue'),sub=$('txSub');
+      if(cue)cue.classList.add('hidden');
+      if(sub&&ui.txRows.length)sub.textContent=`${ui.txRows.length} transaksi pada periode ini`;
+    }
+  }
+  ui.txQueueT=ui.txQueue.length?setTimeout(flushTxQueue,65):null;
+}
+function queueTxShow(el){
+  if(!el||el.classList.contains('tx-show')||el.dataset.txq)return;
+  el.dataset.txq='1';
+  ui.txQueue.push(el);
+  if(!ui.txQueueT)ui.txQueueT=setTimeout(flushTxQueue,25);
+}
+function txRowHtml(h,isAll){
+  const lab=h.type==='bunga'?'Imbal harian (bersih)':h.type==='setor'?'Setoran':h.type==='tarik'?'Penarikan':hLab(h),outF=hOut(h),tr=h.type==='transfer';
+  const title=isAll?`${lab} · ${esc(h.name)}`:lab;
+  return `<div class="row tx-item p-3 flex justify-between items-center gap-3" style="cursor:pointer" onclick="receipt(${S.hist.indexOf(h)})"><div class="min-w-0"><p class="font-bold text-sm truncate">${title}</p><p class="text-xs mu">${timeStr(h.ts)}</p>${h.note?`<p class="text-xs mu truncate">“${esc(h.note)}”</p>`:''}</div><b class="num text-sm whitespace-nowrap" style="color:${tr?'var(--pri)':outF?'var(--bad)':'var(--ok)'}">${outF?'-':'+'}${h.type==='bunga'?rpSm(h.amt,2):rp(h.amt)}</b></div>`;
+}
+function appendTxChunk(){
+  const listEl=$('fList');
+  if(!listEl||ui.txRendered>=ui.txRows.length)return;
+  const oldSent=$('txSent');if(oldSent)oldSent.remove();
+  const isAll=ui.tp==='all';
+  const end=Math.min(ui.txRows.length,ui.txRendered+24);
+  let lastDay=ui.txLastDay||'';
+  let html='';
+  for(let i=ui.txRendered;i<end;i++){
+    const h=ui.txRows[i],k=dayKey(h.ts);
+    if(k!==lastDay){html+=`<div class="dh tx-dh">${dayLabel(h.ts)}</div>`;lastDay=k}
+    html+=txRowHtml(h,isAll);
+  }
+  ui.txRendered=end;
+  ui.txLastDay=lastDay;
+  const wrap=document.createElement('div');
+  wrap.innerHTML=html;
+  const added=[];
+  while(wrap.firstChild){
+    const n=wrap.firstChild;
+    listEl.appendChild(n);
+    added.push(n);
+  }
+  if(ui.txRendered<ui.txRows.length){
+    const sent=document.createElement('div');
+    sent.id='txSent';
+    sent.className='tx-sent';
+    sent.textContent='Gulir untuk memuat transaksi berikutnya…';
+    listEl.appendChild(sent);
+    if(ui.txMoreIO)ui.txMoreIO.observe(sent);
+  }
+  if(ui.txIO&&ui.txStarted){
+    added.forEach(n=>ui.txIO.observe(n));
+  }
+}
+function setupTxReveal(){
+  cleanupTxReveal();
+  const listEl=$('fList'),sec=$('txSec');
+  if(!listEl||!sec||!ui.txRows.length||ui.v!==2)return;
+  const startObserving=()=>{
+    if(ui.txStarted)return;
+    ui.txStarted=true;
+    const nodes=listEl.querySelectorAll('.tx-dh,.tx-item');
+    if(typeof IntersectionObserver==='function'){
+      ui.txIO=new IntersectionObserver(entries=>{
+        entries.sort((a,b)=>a.boundingClientRect.top-b.boundingClientRect.top);
+        entries.forEach(en=>{
+          if(en.isIntersecting){
+            ui.txIO.unobserve(en.target);
+            queueTxShow(en.target);
+          }
+        });
+      },{rootMargin:'0px 0px -35px 0px',threshold:0.05});
+      nodes.forEach(n=>ui.txIO.observe(n));
+      ui.txMoreIO=new IntersectionObserver(entries=>{
+        if(entries.some(e=>e.isIntersecting))appendTxChunk();
+      },{rootMargin:'120px 0px'});
+      const sent=$('txSent');if(sent)ui.txMoreIO.observe(sent);
+    }else{
+      nodes.forEach(n=>queueTxShow(n));
+    }
+  };
+  const checkScroll=()=>{
+    if(ui.v!==2)return;
+    const rect=sec.getBoundingClientRect();
+    const scrolled=window.scrollY>24;
+    const inArea=rect.top<window.innerHeight-70;
+    if(scrolled&&inArea){
+      if(ui.txScrollFn){window.removeEventListener('scroll',ui.txScrollFn);ui.txScrollFn=null}
+      startObserving();
+    }else if(ui.txStarted){
+      const sent=$('txSent');
+      if(sent&&sent.getBoundingClientRect().top<window.innerHeight+100)appendTxChunk();
+    }
+  };
+  // Jika halaman sangat pendek (tidak bisa digulir), izinkan muncul otomatis setelah jeda singkat atau sentuhan gulir
+  const canScroll=document.documentElement.scrollHeight>window.innerHeight+40;
+  if(!canScroll){
+    // Tetap tunggu gerakan scroll/wheel/touch, atau langsung aktif jika benar-benar tidak ada scroll
+    const onTouch=()=>{
+      window.removeEventListener('wheel',onTouch);
+      window.removeEventListener('touchmove',onTouch);
+      startObserving();
+    };
+    window.addEventListener('wheel',onTouch,{passive:true});
+    window.addEventListener('touchmove',onTouch,{passive:true});
+    // Juga aktif bila user menyentuh cue bar
+    const cue=$('txCue');
+    if(cue){cue.style.cursor='pointer';cue.onclick=()=>startObserving()}
+  }
+  ui.txScrollFn=checkScroll;
+  window.addEventListener('scroll',checkScroll,{passive:true});
+  checkScroll();
+}
 function renderTx(){
+  cleanupTxReveal();
+  ui.txRows=[];ui.txRendered=0;ui.txLastDay='';ui.txRevealed=false;ui.txStarted=false;
   if(ui.tp!=='all'&&!S.pk.some(p=>p.id===ui.tp))ui.tp='all';
   $('tSel').innerHTML=S.pk.length?'<option value="all">Semua penabung</option>'+S.pk.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join(''):'<option value="all">Belum ada</option>';
   $('tSel').value=S.pk.length?String(ui.tp):'all';
@@ -358,10 +490,25 @@ function renderTx(){
   const rows=isAll?S.hist:S.hist.filter(h=>h.pid===ui.tp);
   $('nf').innerHTML=navHtml('n2',true);
   const shown=rows.filter(h=>navIn(ui.n2,h.ts)).sort((a,b)=>b.ts-a.ts).slice(0,400);
-  $('fList').innerHTML=!S.pk.length?`<p class="p-4 mu text-sm">${isView()?'Belum ada tabungan pada data ini.':'Tambahkan tabungan dulu di menu Ringkasan atau Kantong.'}</p>`:shown.length?groupDays(shown,h=>{
-    const lab=h.type==='bunga'?'Bunga harian (bersih)':h.type==='setor'?'Setoran':h.type==='tarik'?'Penarikan':hLab(h),outF=hOut(h),tr=h.type==='transfer';
-    const title=isAll?`${lab} · ${esc(h.name)}`:lab;
-    return `<div class="row p-3 flex justify-between items-center gap-3" style="cursor:pointer" onclick="receipt(${S.hist.indexOf(h)})"><div><p class="font-bold text-sm">${title}</p><p class="text-xs mu">${timeStr(h.ts)}</p>${h.note?`<p class="text-xs mu">“${esc(h.note)}”</p>`:''}</div><b class="num text-sm whitespace-nowrap" style="color:${tr?'var(--pri)':outF?'var(--bad)':'var(--ok)'}">${outF?'-':'+'}${h.type==='bunga'?rpSm(h.amt,2):rp(h.amt)}</b></div>`}):'<p class="p-4 mu text-sm">Belum ada transaksi pada periode ini.</p>';
+  const listEl=$('fList'),cue=$('txCue'),sub=$('txSub');
+  if(!S.pk.length){
+    if(cue)cue.classList.add('hidden');
+    if(sub)sub.textContent='Belum ada tabungan';
+    listEl.innerHTML=`<p class="p-4 mu text-sm">${isView()?'Belum ada tabungan pada data ini.':'Tambahkan tabungan dulu di menu Ringkasan atau Kantong.'}</p>`;
+    return;
+  }
+  if(!shown.length){
+    if(cue)cue.classList.add('hidden');
+    if(sub)sub.textContent='0 transaksi pada periode ini';
+    listEl.innerHTML='<p class="p-4 mu text-sm">Belum ada transaksi pada periode ini.</p>';
+    return;
+  }
+  ui.txRows=shown;
+  listEl.innerHTML='';
+  appendTxChunk();
+  if(cue){cue.classList.remove('hidden');cue.onclick=()=>{if(!ui.txStarted){ui.txStarted=false;setupTxReveal();const nodes=listEl.querySelectorAll('.tx-dh,.tx-item');nodes.forEach(n=>queueTxShow(n))}}}
+  if(sub)sub.textContent=`${shown.length} transaksi · gulir untuk membuka`;
+  if(ui.v===2)setupTxReveal();
 }
 function renderHealth(rows,isAll,inn,out){
   const el=$('fh');if(!el)return;
@@ -586,7 +733,7 @@ function dlCsv(){const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"',L=['
   dl('riwayat-tabungan-'+dayKey(vnow())+'.csv','\ufeff'+L.join('\n'),'text/csv')}
 function upJson(el){if(isView()){el.value='';return}const f=el.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d||!d.set||!Array.isArray(d.pk)||!Array.isArray(d.hist))throw 0;const hadGame=hasValidGame(d);clearBadgeToast();S=Object.assign(def(),d);if(S.last==null)S.last=prevB(vnow());migrateAll(!hadGame);ui.mgrUnlocked=false;catchUp();evalAllBadges({silent:true,backfill:false});save();closeM();if(ui.v===4)enterTab(1);render();toast('Backup dipulihkan')}catch(e){toast('File backup tidak valid')}el.value=''};r.readAsText(f)}
 
-const IC={home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',wallet:'<path d="M3 7a2 2 0 0 1 2-2h13v4"/><path d="M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2z"/><circle cx="16.5" cy="14.5" r="1"/>',chart:'<path d="M3 3v18h18"/><path d="M7 15v3M12 10v8M17 6v12"/>',brief:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/>',gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/>',moon:'<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',eye:'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',eyeoff:'<path d="M3 3l18 18"/><path d="M10.6 6.1A9.9 9.9 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6C3.9 8.3 2 12 2 12s3.6 7 10 7c1.6 0 3-.4 4.2-1"/>',edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',swap:'<path d="M17 4l4 4-4 4M21 8H7M7 20l-4-4 4-4M3 16h14"/>',plus:'<path d="M12 5v14M5 12h14"/>',menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',chat:'<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M9 11h.01M12 11h.01M15 11h.01"/>',x:'<path d="M18 6 6 18M6 6l12 12"/>',award:'<circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/>',doc:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/>',print:'<path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',copy:'<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',check:'<path d="M20 6 9 17l-5-5"/>',star:'<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',flame:'<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',coin:'<circle cx="12" cy="12" r="9"/><path d="M12 7v10M15 9.5c0-1-1.3-1.5-3-1.5s-3 .5-3 1.5 1.3 1.5 3 1.5 3 .5 3 1.5-1.3 1.5-3 1.5-3-.5-3-1.5"/>',back:'<path d="m15 18-6-6 6-6"/>',game:'<rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/><path d="M7 5.5v3M5.5 7h3M15.5 7h3M5.7 15.7l2.6 2.6M8.3 15.7l-2.6 2.6M15.5 16h3M15.5 18h3"/>',heart:'<path d="M3 12h4l2.5-7 5 14L17 12h4"/>',calc:'<rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="11" x2="8.01" y2="11"/><line x1="12" y1="11" x2="12.01" y2="11"/><line x1="16" y1="11" x2="16.01" y2="11"/><line x1="8" y1="15" x2="8.01" y2="15"/><line x1="12" y1="15" x2="12.01" y2="15"/><line x1="16" y1="15" x2="16.01" y2="15"/><line x1="8" y1="19" x2="12" y2="19"/><line x1="16" y1="19" x2="16.01" y2="19"/>',users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',share:'<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>',logout:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>',refresh:'<path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/>',cloud:'<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9z"/>',ledger:'<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1z"/><path d="M8 7h8M8 11h8M8 15h5"/>',alert:'<path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',phone:'<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>'};
+const IC={home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',wallet:'<path d="M3 7a2 2 0 0 1 2-2h13v4"/><path d="M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2z"/><circle cx="16.5" cy="14.5" r="1"/>',chart:'<path d="M3 3v18h18"/><path d="M7 15v3M12 10v8M17 6v12"/>',brief:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/>',gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/>',moon:'<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',eye:'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',eyeoff:'<path d="M3 3l18 18"/><path d="M10.6 6.1A9.9 9.9 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6C3.9 8.3 2 12 2 12s3.6 7 10 7c1.6 0 3-.4 4.2-1"/>',edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',swap:'<path d="M17 4l4 4-4 4M21 8H7M7 20l-4-4 4-4M3 16h14"/>',plus:'<path d="M12 5v14M5 12h14"/>',menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',chat:'<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M9 11h.01M12 11h.01M15 11h.01"/>',x:'<path d="M18 6 6 18M6 6l12 12"/>',award:'<circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/>',doc:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/>',print:'<path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',copy:'<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',check:'<path d="M20 6 9 17l-5-5"/>',star:'<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',flame:'<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',coin:'<circle cx="12" cy="12" r="9"/><path d="M12 7v10M15 9.5c0-1-1.3-1.5-3-1.5s-3 .5-3 1.5 1.3 1.5 3 1.5 3 .5 3 1.5-1.3 1.5-3 1.5-3-.5-3-1.5"/>',back:'<path d="m15 18-6-6 6-6"/>',game:'<rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/><path d="M7 5.5v3M5.5 7h3M15.5 7h3M5.7 15.7l2.6 2.6M8.3 15.7l-2.6 2.6M15.5 16h3M15.5 18h3"/>',heart:'<path d="M3 12h4l2.5-7 5 14L17 12h4"/>',calc:'<rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="11" x2="8.01" y2="11"/><line x1="12" y1="11" x2="12.01" y2="11"/><line x1="16" y1="11" x2="16.01" y2="11"/><line x1="8" y1="15" x2="8.01" y2="15"/><line x1="12" y1="15" x2="12.01" y2="15"/><line x1="16" y1="15" x2="16.01" y2="15"/><line x1="8" y1="19" x2="12" y2="19"/><line x1="16" y1="19" x2="16.01" y2="19"/>',users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',share:'<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>',logout:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>',refresh:'<path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/>',cloud:'<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9z"/>',ledger:'<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1z"/><path d="M8 7h8M8 11h8M8 15h5"/>',alert:'<path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',phone:'<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>',shield:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>',layers:'<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>',bug:'<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/>'};
 const ic=(n,s=20)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
 const NAV=[['Ringkasan','home'],['Kantong','wallet'],['Analitik','chart'],['Pengelola','brief']];
 function renderNav(){$('nav').innerHTML=NAV.map((x,i)=>{
@@ -798,7 +945,9 @@ function openMenu(){const it=(i,t,f,sub,badge='')=>`<button class="btn w-full fl
     :(GC&&GC.token&&GC.gistId)
       ?(ui.gistSyncing?'Menyinkronkan ke GitHub Gist…':ui.gistErr?'Gagal sinkron · ketuk untuk periksa':GC.pending?'Menunggu internet untuk sinkron…':GC.auto?'Aktif · otomatis sinkron via GitHub Gist':'Terhubung · sinkron manual ke GitHub Gist')
       :'Hubungkan GitHub Gist untuk pantau otomatis';
-  modal('Menu',`<div class="grid gap-2">${dbBtn}${it('game','Game Matematika','openMath()','Asah hitung cepat: Mudah, Sedang, Sulit')}${it('cloud',vwLbl,'openViewerModal()',vwSub)}${it('chat','Kak Saku AI','openAI()','Pendamping menabung offline')}${it('info','Tentang aplikasi','about()')}</div>`)}
+  const devWaUrl='https://wa.me/6281528416232?text='+encodeURIComponent('Halo Developer, saya ingin melaporkan saran/bug pada aplikasi Tabungan Imbal Hasil: ');
+  const bugBtn=`<a href="${devWaUrl}" target="_blank" rel="noopener" class="btn w-full flex items-center gap-3" style="text-align:left;text-decoration:none" onclick="closeM()"><span style="color:var(--pri);flex:none">${ic('bug',18)}</span><span class="min-w-0 flex-1"><span class="block">Laporkan Saran &amp; Bug</span><span class="block text-[11px] font-normal mu">Langsung ke WhatsApp developer (081528416232)</span></span></a>`;
+  modal('Menu',`<div class="grid gap-2">${dbBtn}${it('game','Game Matematika','openMath()','Asah hitung cepat: Mudah, Sedang, Sulit')}${it('cloud',vwLbl,'openViewerModal()',vwSub)}${it('chat','Kak Saku AI','openAI()','Pendamping menabung offline')}${bugBtn}${it('info','Tentang aplikasi','about()')}</div>`)}
 
 const QCH=['Evaluasi tabunganku','Kapan target tercapai?','Simulasi nabung 5rb/hari','Cek kebiasaanku','Apa itu bunga majemuk?'];
 function streakDays(){const lt=S.hist.filter(h=>h.type==='tarik').reduce((a,h)=>Math.max(a,h.ts),0),f0=S.hist.length?Math.min(...S.hist.map(h=>h.ts)):vnow();return Math.max(0,Math.floor((vnow()-(lt||f0))/864e5))}
@@ -926,13 +1075,12 @@ function voidTx(i){if(isView())return;const h=S.hist[i],p=getP(h.pid);if(!p)retu
 
 function modal(title,body,ok,label,cls){
   ui.repPid=null;ui.repDef=false;ui.repSelKey='';ui.repLastKey='';
-  clearPrintArea();
   const m=$('modal');
   m.innerHTML=`<div class="card w-full max-w-md p-5 m-4" style="max-height:88vh;overflow:auto"><h3 class="font-extrabold text-lg mb-3">${title}</h3><div class="space-y-3">${body}</div><p id="err" class="text-sm mt-2" style="color:var(--bad)"></p><div class="flex gap-2 mt-4"><button class="btn flex-1" onclick="closeM()">${ok?'Batal':'Tutup'}</button>${ok?`<button id="okb" class="btn ${cls||'pri'} flex-1">${label||'Simpan'}</button>`:''}</div></div>`;
   m.classList.remove('hidden');m.classList.add('flex');
   if(ok)$('okb').onclick=()=>{const r=ok();if(typeof r==='string'&&r)$('err').textContent=r;else if(r!==false)closeM()};
 }
-function closeM(){ui.repPid=null;ui.repDef=false;ui.repSelKey='';ui.repLastKey='';const m=$('modal');m.classList.add('hidden');m.classList.remove('flex');m.innerHTML='';clearPrintArea()}
+function closeM(){ui.repPid=null;ui.repDef=false;ui.repSelKey='';ui.repLastKey='';const m=$('modal');m.classList.add('hidden');m.classList.remove('flex');m.innerHTML=''}
 const fld=(id,lab,val,extra='')=>`<label class="block text-sm"><span class="mu">${lab}</span><input id="${id}" class="inp mt-1" value="${esc(val)}" ${extra}></label>`;
 const getP=id=>S.pk.find(p=>p.id===id);
 
@@ -1116,15 +1264,16 @@ function importData(){if(isView())return;
 
 // Sistem Pencapaian (berdasarkan total setoran) dan Rapor Penabung (tidak mengubah saldo, bunga, pajak, atau riwayat)
 const TIERS=[
-  {id:'tier_penabung',min:0,max:300000,tag:'< Rp300rb',name:'Penabung',icon:'coin',desc:'Total setoran kurang dari Rp300.000',check:c=>c.depSum>0},
-  {id:'tier_nasabah',min:300000,max:1000000,tag:'Rp300rb',name:'Nasabah',icon:'coin',desc:'Total setoran Rp300.000 sampai kurang dari Rp1.000.000',check:c=>c.depSum+1e-9>=300000},
-  {id:'tier_investor',min:1000000,max:5000000,tag:'Rp1jt',name:'Investor',icon:'star',desc:'Total setoran Rp1.000.000 sampai kurang dari Rp5.000.000',check:c=>c.depSum+1e-9>=1000000},
-  {id:'tier_investor_1',min:5000000,max:10000000,tag:'Rp5jt',name:'Investor I',icon:'star',desc:'Total setoran Rp5.000.000 sampai kurang dari Rp10.000.000',check:c=>c.depSum+1e-9>=5000000},
-  {id:'tier_investor_2',min:10000000,max:25000000,tag:'Rp10jt',name:'Investor II',icon:'target',desc:'Total setoran Rp10.000.000 sampai kurang dari Rp25.000.000',check:c=>c.depSum+1e-9>=10000000},
-  {id:'tier_investor_3',min:25000000,max:50000000,tag:'Rp25jt',name:'Investor III',icon:'target',desc:'Total setoran Rp25.000.000 sampai kurang dari Rp50.000.000',check:c=>c.depSum+1e-9>=25000000},
-  {id:'tier_investor_4',min:50000000,max:75000000,tag:'Rp50jt',name:'Investor IV',icon:'award',desc:'Total setoran Rp50.000.000 sampai kurang dari Rp75.000.000',check:c=>c.depSum+1e-9>=50000000},
-  {id:'tier_investor_5',min:75000000,max:100000000,tag:'Rp100jt',name:'Investor V',icon:'award',desc:'Total setoran Rp75.000.000 hingga Rp100.000.000 ke atas',check:c=>c.depSum+1e-9>=75000000}
+  {id:'tier_penabung',min:0,max:300000,tag:'< Rp300rb',name:'Penabung',icon:'coin',col:'#34D399',bg:'rgba(52,211,153,.15)',bd:'rgba(52,211,153,.42)',pCol:'#047857',pBg:'#ECFDF5',desc:'Total setoran kurang dari Rp300.000',check:c=>c.depSum>0},
+  {id:'tier_nasabah',min:300000,max:1000000,tag:'Rp300rb',name:'Nasabah',icon:'shield',col:'#38BDF8',bg:'rgba(56,189,248,.16)',bd:'rgba(56,189,248,.45)',pCol:'#0369A1',pBg:'#F0F9FF',desc:'Total setoran Rp300.000 sampai kurang dari Rp1.000.000',check:c=>c.depSum+1e-9>=300000},
+  {id:'tier_investor',min:1000000,max:5000000,tag:'Rp1jt',name:'Investor',icon:'star',col:'#60A5FA',bg:'rgba(96,165,250,.17)',bd:'rgba(96,165,250,.48)',pCol:'#1D4ED8',pBg:'#EFF6FF',desc:'Total setoran Rp1.000.000 sampai kurang dari Rp5.000.000',check:c=>c.depSum+1e-9>=1000000},
+  {id:'tier_investor_1',min:5000000,max:10000000,tag:'Rp5jt',name:'Investor I',icon:'star',col:'#818CF8',bg:'rgba(129,140,248,.18)',bd:'rgba(129,140,248,.5)',pCol:'#4338CA',pBg:'#EEF2FF',desc:'Total setoran Rp5.000.000 sampai kurang dari Rp10.000.000',check:c=>c.depSum+1e-9>=5000000},
+  {id:'tier_investor_2',min:10000000,max:25000000,tag:'Rp10jt',name:'Investor II',icon:'target',col:'#C084FC',bg:'rgba(192,132,252,.18)',bd:'rgba(192,132,252,.5)',pCol:'#7E22CE',pBg:'#FAF5FF',desc:'Total setoran Rp10.000.000 sampai kurang dari Rp25.000.000',check:c=>c.depSum+1e-9>=10000000},
+  {id:'tier_investor_3',min:25000000,max:50000000,tag:'Rp25jt',name:'Investor III',icon:'target',col:'#FB7185',bg:'rgba(251,113,133,.18)',bd:'rgba(251,113,133,.5)',pCol:'#BE123C',pBg:'#FFF1F2',desc:'Total setoran Rp25.000.000 sampai kurang dari Rp50.000.000',check:c=>c.depSum+1e-9>=25000000},
+  {id:'tier_investor_4',min:50000000,max:75000000,tag:'Rp50jt',name:'Investor IV',icon:'award',col:'#FBBF24',bg:'rgba(251,191,36,.18)',bd:'rgba(251,191,36,.52)',pCol:'#B45309',pBg:'#FFFBEB',desc:'Total setoran Rp50.000.000 sampai kurang dari Rp75.000.000',check:c=>c.depSum+1e-9>=50000000},
+  {id:'tier_investor_5',min:75000000,max:100000000,tag:'Rp100jt',name:'Investor V',icon:'award',col:'#FDE047',bg:'rgba(253,224,71,.2)',bd:'rgba(253,224,71,.58)',pCol:'#A16207',pBg:'#FEFCE8',desc:'Total setoran Rp75.000.000 hingga Rp100.000.000 ke atas',check:c=>c.depSum+1e-9>=75000000}
 ];
+const badgeStyleVars=b=>`--bc:${b.col||'#34D399'};--bb:${b.bg||'rgba(52,211,153,.15)'};--bd:${b.bd||'rgba(52,211,153,.42)'}`;
 const BADGES=TIERS;
 const hasOwn=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 const cleanZero=x=>Math.abs(x)<1e-9?0:x;
@@ -1431,18 +1580,22 @@ function reportNarrative(p,r){
 }
 
 function levelCardHtml(g,streak,actionHtml){
-  return `<div class="tile space-y-2">
-    <div class="flex items-center justify-between gap-2">
-      <div class="flex items-center gap-2 min-w-0">
-        <span class="bdg-ic" style="background:var(--card);color:var(--pri);border:1px solid var(--ln)">${ic(g.cur.icon||'award',18)}</span>
+  const cur=g.cur||TIERS[0],st=badgeStyleVars(cur);
+  return `<div class="tier-hero space-y-2.5" style="${st}">
+    <div class="flex items-center justify-between gap-2.5">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <span class="tier-medal">${ic(cur.icon||'award',20)}</span>
         <div class="min-w-0">
-          <p class="font-extrabold text-sm truncate">${g.level}</p>
-          <p class="text-xs mu num">Setoran ${rp(g.depSum,0)} · ${g.count}/${g.total} lencana</p>
+          <div class="flex items-center gap-1.5">
+            <p class="font-extrabold text-sm truncate" style="color:var(--bc)">${esc(g.level)}</p>
+            <span class="pill num" style="background:rgba(0,0,0,.3);color:var(--tx)">${g.count}/${g.total}</span>
+          </div>
+          <p class="text-[11px] mu num mt-0.5">Total setoran ${rp(g.depSum,0)}</p>
         </div>
       </div>
       ${actionHtml||''}
     </div>
-    <div class="pg" style="background:var(--ln)"><i style="width:${g.pct.toFixed(1)}%;background:var(--pri)"></i></div>
+    <div class="pg" style="background:rgba(0,0,0,.32);height:7px"><i style="width:${g.pct.toFixed(1)}%;background:linear-gradient(90deg,var(--bc),#fff)"></i></div>
     <div class="flex flex-wrap items-center justify-between gap-1 text-[11px] mu">
       <span>${g.progTxt}</span>
       <span class="whitespace-nowrap">${streak} hari tanpa penarikan</span>
@@ -1456,19 +1609,27 @@ function reportRows(r){
     ['Saldo awal bulan',rp(r.opening),''],
     ['Total setoran',rpIn(r.setor),r.setor>1e-9?'var(--ok)':''],
     ['Total penarikan',rpOut(r.tarik),r.tarik>1e-9?'var(--bad)':''],
-    ['Bunga kotor',rpSm(r.intGross,4),''],
+    ['Imbal hasil kotor',rpSm(r.intGross,4),''],
     ['Fee pengelola',rpSm(r.intFee,4),r.intFee>1e-9?'var(--am)':''],
-    ['Bunga bersih',rpIn(r.intNet,true),r.intNet>1e-9?'var(--ok)':''],
+    ['Imbal hasil bersih',rpIn(r.intNet,true),r.intNet>1e-9?'var(--ok)':''],
     ['Transfer masuk',rpIn(r.trIn),r.trIn>1e-9?'var(--pri)':''],
     ['Transfer keluar',rpOut(r.trOut),r.trOut>1e-9?'var(--pri)':''],
     ['Saldo akhir bulan',rp(r.closing),'',true],
-    ['Perubahan bersih',rpSigned(r.netChange,true),netCol,true],
+    ['Keuntungan bersih',rpSigned(r.netChange,true),netCol,true],
     ['Jumlah transaksi',`${r.txCount} transaksi`,'']
   ];
 }
 
+function openReportHub(){
+  if(!S.pk.length){toast('Belum ada kantong tabungan');return}
+  const target=getP(ui.lastRepPid)||S.pk[0];
+  openReport(target.id);
+}
+
 function openReport(pid,ym){
-  const p=getP(pid);if(!p)return;
+  if(!isView())evalAllBadges({silent:true,backfill:false});
+  const p=getP(pid)||S.pk[0];if(!p)return;
+  ui.lastRepPid=p.id;
   const r=calcMonthlyReport(p,ym),g=pocketGameSummary(p.id),streak=pocketStreakDays(p.id);
   const iconTxt=p.icon?`<span aria-hidden="true">${esc(p.icon)}</span> `:'';
   const rowsHtml=reportRows(r).map(x=>`<div class="flex justify-between items-center gap-3 py-1.5 text-sm${x[3]?' font-extrabold':''}" style="border-top:1px solid var(--ln)"><span class="${x[3]?'':'mu'}">${x[0]}</span><span class="num whitespace-nowrap text-right"${x[2]?` style="color:${x[2]}"`:''}>${x[1]}</span></div>`).join('');
@@ -1481,27 +1642,32 @@ function openReport(pid,ym){
       <p class="text-xs mu flex justify-between gap-2"><span>${rp(p.bal)} dari ${rp(p.goal,0)}</span><span>${rem<=1e-9?'Target tercapai':'Kurang '+rp(rem)}</span></p>
     </div>`;
   }
-  const badgeList=r.badges.length?`<div class="space-y-1.5">${r.badges.map(b=>`<div class="bdg-row flex items-center justify-between gap-2"><div class="flex items-center gap-2 min-w-0"><span style="color:var(--pri);flex:none">${ic(b.icon,16)}</span><div class="min-w-0"><p class="text-xs font-bold truncate">${esc(b.name)}</p><p class="text-[11px] mu">Diraih ${shortDate(b.ts)}</p></div></div><span class="pill num" style="background:var(--in);color:var(--pri)">${b.tag}</span></div>`).join('')}</div>`:'<p class="text-xs mu">Belum ada lencana baru pada bulan ini.</p>';
+  const unlockedAll=BADGES.filter(b=>hasOwn(g.badges,b.id));
+  const badgeList=unlockedAll.length
+    ?`<div class="flex flex-wrap gap-1.5">${unlockedAll.map(b=>{
+        const ts=g.badges[b.id],isMonth=typeof ts==='number'&&ts>0&&ts>=r.start&&ts<r.end;
+        return `<span class="pk-badge" style="${badgeStyleVars(b)};cursor:default">${ic(b.icon,12)}<span>${esc(b.name)}</span>${isMonth?'<span class="pk-badge-cnt">Baru</span>':''}</span>`;
+      }).join('')}</div>`
+    :'<p class="text-xs mu">Belum ada lencana. Mulai setoran untuk membuka lencana pertama.</p>';
   const warnTxt=isView()&&ui.viewTrunc?'Data pantau ini hanya menyertakan sebagian riwayat terbaru. Sebagian riwayat lama mungkin tidak tampil pada rapor ini.':'Riwayat transaksi sudah mencapai batas 6.000 catatan. Sebagian riwayat lama mungkin tidak lagi tersedia.';
   const warnBox=r.truncated?`<div class="flex items-start gap-2 text-xs p-2.5 rounded-lg" style="background:var(--in);color:var(--am);border:1px solid var(--ln)"><span style="flex:none;margin-top:1px">${ic('info',15)}</span><span>${warnTxt}</span></div>`:'';
   const graceBox=r.gracePeriod&&r.key===r.defKey?`<div class="flex items-start gap-2 text-[11px] p-2 rounded-lg" style="background:var(--in);color:var(--mu);border:1px solid var(--ln)"><span style="flex:none;color:var(--pri);margin-top:1px">${ic('info',14)}</span><span>Periode bawaan masih menampilkan <b>${esc(r.label)}</b> hingga hari ini pukul 23:59 agar laporan bulan kemarin tetap bisa dicetak.</span></div>`:'';
+  const pkPicker=S.pk.length>1
+    ?`<select class="inp text-xs flex-1 min-w-0" style="padding:.44rem .58rem" aria-label="Pilih penabung" onchange="openReport(+this.value,'${esc(r.key)}')">${S.pk.map(x=>`<option value="${x.id}"${x.id===p.id?' selected':''}>${esc((x.icon||'🌱')+' '+x.name)}</option>`).join('')}</select>`:'';
+  const multiBtn=S.pk.length>1
+    ?`<button type="button" class="btn w-full flex items-center justify-center gap-1.5 text-xs" onclick="openMultiPrintModal('${esc(r.key)}')">${ic('layers',14)}<span>Cetak / PDF Beberapa Penabung Sekaligus</span></button>`:'';
   const body=`
-    <div class="flex items-start justify-between gap-2">
-      <div class="min-w-0 flex-1">
-        <div class="pk-head">
-          <p class="font-extrabold text-base truncate">${iconTxt}${esc(p.name)}</p>
-          <span class="pk-badge" style="cursor:default">${ic(g.cur.icon||'award',11)}<span>${esc(g.level)}</span></span>
-        </div>
-        <p class="text-xs mu mt-0.5">Periode 1–${r.daysInMonth} ${esc(r.label)}</p>
-      </div>
-      <select class="inp text-xs flex-none" style="width:auto;padding:.45rem .6rem" aria-label="Pilih bulan rapor" onchange="openReport(${p.id},this.value)">${r.months.map(m=>`<option value="${m.key}"${m.key===r.key?' selected':''}>${esc(m.label)}</option>`).join('')}</select>
+    <div class="flex items-center gap-2">
+      ${pkPicker||`<div class="min-w-0 flex-1"><div class="pk-head"><p class="font-extrabold text-base truncate">${iconTxt}${esc(p.name)}</p><span class="pk-badge" style="${badgeStyleVars(g.cur)};cursor:default">${ic(g.cur.icon||'shield',11)}<span>${esc(g.level)}</span></span></div></div>`}
+      <select class="inp text-xs flex-none" style="width:auto;padding:.44rem .58rem" aria-label="Pilih bulan rapor" onchange="openReport(${p.id},this.value)">${r.months.map(m=>`<option value="${m.key}"${m.key===r.key?' selected':''}>${esc(m.label)}</option>`).join('')}</select>
     </div>
+    <p class="text-[11px] mu">Periode 1–${r.daysInMonth} ${esc(r.label)}</p>
     ${graceBox}
-    ${levelCardHtml(g,streak,`<button type="button" class="btn text-xs whitespace-nowrap" style="padding:.35rem .65rem" onclick="openBadgeGallery(${p.id},'${esc(r.key)}')">Galeri lencana</button>`)}
+    ${levelCardHtml(g,streak,`<button type="button" class="btn text-xs whitespace-nowrap" style="padding:.35rem .65rem" onclick="openBadgeGallery(${p.id},'${esc(r.key)}')">Galeri</button>`)}
     <div class="rounded-xl px-3 py-1 border" style="border-color:var(--ln)">${rowsHtml.replace('border-top:1px solid var(--ln)','border-top:0')}</div>
     ${goalBox}
     <div class="space-y-1.5">
-      <p class="text-xs font-extrabold">Lencana bulan ini</p>
+      <p class="text-xs font-extrabold">Lencana diraih (${unlockedAll.length}/${g.total})</p>
       ${badgeList}
     </div>
     ${warnBox}
@@ -1509,9 +1675,72 @@ function openReport(pid,ym){
     <div class="grid grid-cols-2 gap-2">
       <button type="button" class="btn flex items-center justify-center gap-1.5 text-sm" onclick="copyReport(${p.id},'${esc(r.key)}')">${ic('copy',15)}<span>Salin rapor</span></button>
       <button type="button" class="btn pri flex items-center justify-center gap-1.5 text-sm" onclick="printReport(${p.id},'${esc(r.key)}')">${ic('print',15)}<span>Cetak atau PDF</span></button>
-    </div>`;
+    </div>
+    ${multiBtn}`;
   modal('Rapor Penabung',body);
   ui.repPid=p.id;ui.repDef=!ym;ui.repSelKey=r.key;ui.repLastKey=r.defKey;
+}
+
+function openMultiPrintModal(ym){
+  if(!S.pk.length){toast('Belum ada kantong tabungan');return}
+  if(!isView())evalAllBadges({silent:true,backfill:false});
+  const months=last12Months(),defKey=defaultReportMonthKey(),selKey=ym||defKey;
+  const rows=S.pk.map(p=>{
+    const g=pocketGameSummary(p.id);
+    return `<label class="mp-row">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <input type="checkbox" class="mp-chk" value="${p.id}" checked onchange="syncMultiBtn()">
+        <div class="min-w-0">
+          <div class="pk-head">
+            <span class="font-bold text-sm truncate">${p.icon||'🌱'} ${esc(p.name)}</span>
+            <span class="pk-badge" style="${badgeStyleVars(g.cur)};cursor:default">${ic(g.cur.icon||'shield',11)}<span>${esc(g.level)}</span></span>
+          </div>
+          <p class="text-[11px] mu num mt-0.5">Saldo ${rp(p.bal)}</p>
+        </div>
+      </div>
+    </label>`;
+  }).join('');
+  const backId=ui.lastRepPid&&getP(ui.lastRepPid)?ui.lastRepPid:S.pk[0].id;
+  const body=`
+    <div class="flex items-center justify-between gap-2">
+      <p class="text-xs mu">Pilih penabung yang ingin dicetak / dijadikan PDF sekaligus.</p>
+      <button type="button" class="btn text-xs flex items-center gap-1 flex-none" style="padding:.32rem .58rem" onclick="openReport(${backId},'${esc(selKey)}')">${ic('back',13)}<span>Kembali</span></button>
+    </div>
+    <label class="block text-xs"><span class="mu">Periode bulan</span>
+      <select id="mpMonth" class="inp mt-1 text-sm">${months.map(m=>`<option value="${m.key}"${m.key===selKey?' selected':''}>${esc(m.label)}</option>`).join('')}</select>
+    </label>
+    <div class="flex items-center justify-between gap-2">
+      <span class="text-xs font-extrabold">Daftar penabung (${S.pk.length})</span>
+      <button type="button" class="lnk text-xs" onclick="toggleMultiAll()">Pilih / Hapus semua</button>
+    </div>
+    <div class="space-y-1.5 max-h-60 overflow-auto">${rows}</div>
+    <label class="sw-box">
+      <div><p class="text-xs font-bold">Pisah halaman tiap penabung</p><p class="text-[11px] mu">Tiap penabung mulai di halaman baru agar rapi saat dibagi.</p></div>
+      <input id="mpSplit" type="checkbox" checked>
+    </label>
+    <button type="button" id="mpGoBtn" class="btn pri w-full flex items-center justify-center gap-1.5 text-sm" onclick="runMultiPrint()">${ic('print',15)}<span>Cetak / PDF (${S.pk.length} Penabung)</span></button>`;
+  modal('Cetak Banyak Penabung',body);
+}
+function toggleMultiAll(){
+  const chks=Array.from(document.querySelectorAll('.mp-chk'));
+  const allOn=chks.length&&chks.every(c=>c.checked);
+  chks.forEach(c=>c.checked=!allOn);
+  syncMultiBtn();
+}
+function syncMultiBtn(){
+  const cnt=document.querySelectorAll('.mp-chk:checked').length;
+  const btn=$('mpGoBtn');
+  if(!btn)return;
+  btn.disabled=cnt===0;
+  btn.innerHTML=`${ic('print',15)}<span>Cetak / PDF (${cnt} Penabung)</span>`;
+}
+function runMultiPrint(){
+  const pids=Array.from(document.querySelectorAll('.mp-chk:checked')).map(c=>+c.value).filter(Boolean);
+  const err=$('err');
+  if(!pids.length){if(err)err.textContent='Pilih minimal 1 penabung.';return}
+  const ym=$('mpMonth')?$('mpMonth').value:'';
+  const split=$('mpSplit')?$('mpSplit').checked:true;
+  printMultiReport(pids,ym,split);
 }
 
 function openBadgeGallery(pid,ym){
@@ -1520,22 +1749,22 @@ function openBadgeGallery(pid,ym){
   const iconTxt=p.icon?`<span aria-hidden="true">${esc(p.icon)}</span> `:'';
   const unlocked=BADGES.filter(b=>hasOwn(g.badges,b.id));
   const locked=BADGES.filter(b=>!hasOwn(g.badges,b.id));
-  const itemHtml=(b,on)=>{
+  const cardHtml=(b,on)=>{
     const ts=g.badges[b.id];
-    const dt=on?(ts>0?'Diraih '+shortDate(ts):'Diraih sebelumnya (tanggal tidak tercatat)'):'';
-    return `<div class="bdg-row flex items-start gap-2.5" style="${on?'background:var(--in)':'opacity:.62'}">
-      <span class="bdg-ic" style="background:var(--card);color:${on?'var(--pri)':'var(--mu)'};border:1px solid var(--ln)">${ic(on?b.icon:'lock',16)}</span>
-      <div class="min-w-0 flex-1">
-        <div class="flex items-center justify-between gap-2">
-          <p class="text-xs font-extrabold">${esc(b.name)}</p>
-          <span class="pill num flex items-center gap-1" style="background:${on?'rgba(11,122,85,.14)':'var(--in)'};color:${on?'var(--ok)':'var(--mu)'}">${on?ic('check',11):''}${b.tag}</span>
-        </div>
-        <p class="text-[11px] mu mt-0.5">${esc(b.desc)}</p>
-        ${dt?`<p class="text-[11px] mt-1 font-semibold" style="color:var(--pri)">${dt}</p>`:''}
+    const dt=on?(ts>0?'Diraih '+shortDate(ts):'Diraih sebelumnya'):'Belum terbuka';
+    return `<div class="bdg-card ${on?'on':'off'}" style="${badgeStyleVars(b)}">
+      <div class="flex items-center justify-between gap-1.5">
+        <span class="bdg-ic" style="background:rgba(0,0,0,.28);color:${on?'var(--bc)':'var(--mu)'};border:1px solid ${on?'var(--bd)':'var(--ln)'}">${ic(on?b.icon:'lock',17)}</span>
+        <span class="pill num flex items-center gap-0.5" style="background:${on?'rgba(0,0,0,.28)':'var(--card)'};color:${on?'var(--bc)':'var(--mu)'}">${on?ic('check',10):''}${b.tag}</span>
       </div>
+      <div>
+        <p class="text-xs font-extrabold" style="color:${on?'var(--tx)':'var(--mu)'}">${esc(b.name)}</p>
+        <p class="text-[10px] mu mt-0.5 leading-snug">${esc(b.desc)}</p>
+      </div>
+      <p class="text-[10px] font-bold mt-auto" style="color:${on?'var(--bc)':'var(--mu)'}">${dt}</p>
     </div>`;
   };
-  const backBtn=`<button type="button" class="btn text-xs flex items-center gap-1 whitespace-nowrap" style="padding:.35rem .65rem" onclick="openReport(${p.id},'${esc(ym||'')}')">${ic('back',14)}<span>Kembali ke rapor</span></button>`;
+  const backBtn=`<button type="button" class="btn text-xs flex items-center gap-1 whitespace-nowrap" style="padding:.35rem .65rem" onclick="openReport(${p.id},'${esc(ym||'')}')">${ic('back',14)}<span>Rapor</span></button>`;
   const body=`
     <div class="flex items-center justify-between gap-2">
       <p class="font-extrabold text-sm truncate">${iconTxt}${esc(p.name)}</p>
@@ -1543,10 +1772,10 @@ function openBadgeGallery(pid,ym){
     </div>
     ${levelCardHtml(g,streak,'')}
     <div class="space-y-1.5">
-      <p class="text-xs font-extrabold">Sudah diraih (${unlocked.length})</p>
-      ${unlocked.length?unlocked.map(b=>itemHtml(b,true)).join(''):'<p class="text-xs mu">Belum ada lencana yang diraih. Mulai menyetor untuk membuka lencana pertama.</p>'}
+      <p class="text-xs font-extrabold">Sudah diraih (${unlocked.length}/${g.total})</p>
+      ${unlocked.length?`<div class="bdg-grid">${unlocked.map(b=>cardHtml(b,true)).join('')}</div>`:'<p class="text-xs mu">Belum ada lencana yang diraih. Mulai menyetor untuk membuka lencana pertama.</p>'}
     </div>
-    ${locked.length?`<div class="space-y-1.5"><p class="text-xs font-extrabold">Belum diraih (${locked.length})</p>${locked.map(b=>itemHtml(b,false)).join('')}</div>`:''}`;
+    ${locked.length?`<div class="space-y-1.5"><p class="text-xs font-extrabold">Target berikutnya (${locked.length})</p><div class="bdg-grid">${locked.map(b=>cardHtml(b,false)).join('')}</div></div>`:''}`;
   modal('Galeri Lencana',body);
 }
 
@@ -1556,7 +1785,7 @@ function copyReport(pid,ym){
   const pad=(k,v)=>k.padEnd(18,' ')+': '+v;
   const lines=[
     'RAPOR PENABUNG',
-    'Tabungan Bunga Harian',
+    'Tabungan Imbal Hasil',
     pad('Kantong',p.name),
     pad('Periode',r.label),
     pad('Tingkatan',`${g.level} (${g.count}/${g.total} lencana · total setor ${rp(g.depSum,0)})`),
@@ -1568,9 +1797,10 @@ function copyReport(pid,ym){
     const pc=Math.min(100,p.bal/p.goal*100),rem=Math.max(0,p.goal-p.bal);
     lines.push('','PROGRES TARGET SAAT INI',pad('Target saldo',rp(p.goal,0)),pad('Saldo saat ini',rp(p.bal)),pad('Pencapaian',`${pc.toFixed(0)}% (${rem<=1e-9?'Target tercapai':'Kurang '+rp(rem)})`));
   }
-  lines.push('','LENCANA BULAN INI');
-  if(r.badges.length)r.badges.forEach(b=>lines.push(`- ${b.name} (${b.tag}, ${shortDate(b.ts)})`));
-  else lines.push('Belum ada lencana baru pada bulan ini.');
+  const unlockedAll=BADGES.filter(b=>hasOwn(g.badges,b.id));
+  lines.push('','LENCANA DIRAIH');
+  if(unlockedAll.length)unlockedAll.forEach(b=>{const ts=g.badges[b.id];lines.push(`- ${b.name} (${b.tag}${ts>0?', '+shortDate(ts):''})`)});
+  else lines.push('Belum ada lencana yang diraih.');
   if(r.truncated)lines.push('','Catatan: Sebagian riwayat lama mungkin tidak tersedia pada rapor ini.');
   lines.push('','Ramadhani mubarak');
   safeCopy(lines.join('\n'));
@@ -1579,11 +1809,15 @@ function copyReport(pid,ym){
 
 function buildReportPrintHtml(p,r,g){
   const iconTxt=p.icon?`${esc(p.icon)} `:'';
-  const rowsHtml=reportRows(r).map(x=>{
-    const col=x[2]==='var(--ok)'?'#0B7A55':x[2]==='var(--bad)'?'#C0392B':x[2]==='var(--am)'?'#B45309':x[2]==='var(--pri)'?'#0B3D2E':'';
-    const lbl=x[0].replace(/^Bunga\b/,'Imbal hasil').replace(/^Perubahan bersih$/,'Keuntungan bersih');
-    return `<tr${x[3]?' class="pr-tot"':''}><td>${lbl}</td><td class="pr-num"${col?` style="color:${col}"`:''}>${x[1]}</td></tr>`;
-  }).join('');
+  const printedAt=reportClock();
+  // Hapus Saldo awal bulan & Saldo akhir bulan di sistem cetak/PDF, serta bebas 100% dari kata "bunga"
+  const rowsHtml=reportRows(r)
+    .filter(x=>x[0]!=='Saldo awal bulan'&&x[0]!=='Saldo akhir bulan')
+    .map(x=>{
+      const col=x[2]==='var(--ok)'?'#0B7A55':x[2]==='var(--bad)'?'#C0392B':x[2]==='var(--am)'?'#B45309':x[2]==='var(--pri)'?'#0B3D2E':'';
+      const lbl=x[0].replace(/bunga/gi,'Imbal hasil').replace(/^Perubahan bersih$/,'Keuntungan bersih');
+      return `<tr${x[3]?' class="pr-tot"':''}><td>${lbl}</td><td class="pr-num"${col?` style="color:${col}"`:''}>${x[1]}</td></tr>`;
+    }).join('');
   let goalHtmlP='';
   if(p.goal>0){
     const pc=Math.min(100,p.bal/p.goal*100),rem=Math.max(0,p.goal-p.bal);
@@ -1593,10 +1827,19 @@ function buildReportPrintHtml(p,r,g){
       <span class="pr-bar"><i style="width:${pc.toFixed(1)}%"></i></span>
     </div>`;
   }
-  const bdgHtml=r.badges.length
-    ?`<table class="pr-tbl">${r.badges.map(b=>`<tr><td><b>${esc(b.name)}</b></td><td class="pr-mu" style="text-align:center">Diraih ${shortDate(b.ts)}</td><td class="pr-num"><b>${b.tag}</b></td></tr>`).join('')}</table>`
-    :'<p class="pr-mu" style="margin:0;font-size:9pt">Belum ada lencana baru pada bulan ini.</p>';
-  const printedAt=reportClock();
+  // Lencana selalu diperbarui setiap hari (tampilkan seluruh lencana yang sudah diraih per tanggal cetak hari ini + tanda Baru bulan ini)
+  const unlockedAll=BADGES.filter(b=>hasOwn(g.badges,b.id));
+  const bdgHtml=unlockedAll.length
+    ?`<div class="pr-bdg-grid">${unlockedAll.map(b=>{
+        const ts=g.badges[b.id];
+        const isMonth=typeof ts==='number'&&ts>0&&ts>=r.start&&ts<r.end;
+        const dtTxt=ts>0?`Diraih ${shortDate(ts)}`:`Aktif per ${shortDate(printedAt)}`;
+        return `<div class="pr-bdg-chip" style="border-left-color:${b.pCol};background:${b.pBg}">
+          <div><b style="color:${b.pCol}">${esc(b.name)}</b><span class="pr-bdg-tag" style="background:#fff;color:${b.pCol};border:1px solid ${b.pCol}">${b.tag}</span>${isMonth?'<span class="pr-bdg-new">Baru</span>':''}</div>
+          <div class="pr-mu" style="font-size:6.8pt;margin-top:1pt">${esc(dtTxt)}</div>
+        </div>`;
+      }).join('')}</div>`
+    :`<p class="pr-mu" style="margin:0;font-size:8.4pt">Belum ada lencana per ${esc(shortDate(printedAt))} — mulai setoran pertama untuk membuka lencana Penabung.</p>`;
   let estLines=0;
   const dailyRowsHtml=r.daily.map(d=>{
     const multi=d.items.length>1;
@@ -1623,8 +1866,8 @@ function buildReportPrintHtml(p,r,g){
       <td class="pr-num">${rp(d.balAfter)}</td>
     </tr>`;
   }).join('');
-  const rc=+(Math.max(6,estLines+2.8)).toFixed(1);
-  const hCls=(estLines>10?' pr-hpage':'')+(estLines>5?' pr-hland':'');
+  const densCls=estLines>21?' pr-d3':estLines>12?' pr-d2':'';
+  const hCls=densCls+(estLines>10?' pr-hpage':'')+(estLines>5?' pr-hland':'');
   const dailyBody=r.daily.length
     ?`${dailyRowsHtml}
       <tr class="pr-tot">
@@ -1646,15 +1889,16 @@ function buildReportPrintHtml(p,r,g){
     </table>`;
   const warnTxt=isView()&&ui.viewTrunc?'Perhatian: Data pantau ini hanya menyertakan sebagian riwayat terbaru. Sebagian riwayat lama mungkin tidak tersedia dalam rapor ini.':'Perhatian: Riwayat transaksi sudah mencapai batas 6.000 catatan. Sebagian riwayat yang lebih lama mungkin tidak lagi tersedia dalam rapor ini.';
   const warnHtml=r.truncated?`<div class="pr-warn">${warnTxt}</div>`:'';
+  const curTier=g.cur||TIERS[0];
   return `<table class="pr-h"><tr>
-      <td><div class="pr-brand">Ramadhani mubarak · Tabungan Bunga Harian</div><h1 class="pr-title">Rapor Penabung</h1></td>
-      <td style="text-align:right;padding-left:10pt"><div style="font-weight:800;font-size:10.5pt">${iconTxt}${esc(p.name)}<span class="pr-badge">${esc(g.level)} · ${g.count}/${g.total}</span></div><div class="pr-mu" style="font-size:8.2pt">Periode 1–${r.daysInMonth} ${esc(r.label)}</div><div class="pr-mu" style="font-size:7.4pt">Dicetak ${shortDate(printedAt)}, ${timeStr(printedAt)}</div></td>
+      <td><div class="pr-brand">Ramadhani mubarak · Tabungan Imbal Hasil</div><h1 class="pr-title">Rapor Penabung</h1></td>
+      <td style="text-align:right;padding-left:10pt"><div style="font-weight:800;font-size:10.5pt">${iconTxt}${esc(p.name)}<span class="pr-badge" style="color:${curTier.pCol};border-color:${curTier.pCol};background:${curTier.pBg}">${esc(g.level)} · ${g.count}/${g.total}</span></div><div class="pr-mu" style="font-size:8.2pt">Periode 1–${r.daysInMonth} ${esc(r.label)}</div><div class="pr-mu" style="font-size:7.4pt">Dicetak ${shortDate(printedAt)}, ${timeStr(printedAt)}</div></td>
     </tr></table>
     <div class="pr-box pr-keep">
       <p class="pr-sec">Tingkatan saat ini</p>
-      <table class="pr-kv"><tr><td><b>${g.level}</b> (Setoran ${rp(g.depSum,0)})</td><td class="pr-num pr-mu">${g.count}/${g.total} lencana</td></tr></table>
-      <span class="pr-bar"><i style="width:${g.pct.toFixed(1)}%"></i></span>
-      <p class="pr-mu" style="margin:2pt 0 0;font-size:7.4pt">${g.progTxt}</p>
+      <table class="pr-kv"><tr><td><b style="color:${curTier.pCol}">${esc(g.level)}</b> (Setoran ${rp(g.depSum,0)})</td><td class="pr-num pr-mu">${g.count}/${g.total} lencana</td></tr></table>
+      <span class="pr-bar"><i style="width:${g.pct.toFixed(1)}%;background:${curTier.pCol}"></i></span>
+      <p class="pr-mu" style="margin:2.5pt 0 0;font-size:7.4pt">${g.progTxt}</p>
     </div>
     <div class="pr-box pr-keep">
       <p class="pr-sec">Ringkasan bulanan</p>
@@ -1662,30 +1906,39 @@ function buildReportPrintHtml(p,r,g){
     </div>
     ${goalHtmlP}
     <div class="pr-box pr-keep">
-      <p class="pr-sec">Lencana yang diraih pada ${esc(r.label)}</p>
+      <p class="pr-sec">Lencana &amp; pencapaian (diperbarui ${esc(shortDate(printedAt))})</p>
       ${bdgHtml}
     </div>
-    <div class="pr-hbox${hCls}" style="--rc:${rc}">${dailyHtml}</div>
+    <div class="pr-hbox${hCls}">${dailyHtml}</div>
     ${warnHtml}
-    <div class="pr-foot">Rapor ini dibuat secara otomatis dari catatan pada aplikasi Tabungan Bunga Harian.${isView()?` Mode penonton live · kode cek ${esc(ui.viewCode)}.`:''}${PF.hide?' Mode sembunyikan saldo sedang aktif saat dokumen ini dicetak.':''} Terima kasih telah rajin menabung.</div>`;
+    <div class="pr-foot">Rapor ini dibuat secara otomatis dari catatan pada aplikasi Tabungan Imbal Hasil.${isView()?` Mode penonton live · kode cek ${esc(ui.viewCode)}.`:''}${PF.hide?' Mode sembunyikan saldo sedang aktif saat dokumen ini dicetak.':''} Terima kasih telah rajin menabung.</div>`;
 }
 
-function clearPrintArea(){ui.printPid=null;ui.printYm='';const el=$('printArea');if(el)el.innerHTML=''}
+function clearPrintArea(){ui.printPids=[];ui.printYm='';ui.printSplit=true;const el=$('printArea');if(el)el.innerHTML=''}
 function isPrinting(){try{return!!(window.matchMedia&&window.matchMedia('print').matches)}catch(e){return false}}
-function fillPrintArea(pid,ym){
-  const p=getP(pid),area=$('printArea');
-  if(!p||!area)return false;
-  const r=calcMonthlyReport(p,ym||undefined),g=pocketGameSummary(p.id);
-  area.innerHTML=buildReportPrintHtml(p,r,g);
+function fillPrintArea(pids,ym,splitPage=true){
+  const area=$('printArea');
+  if(!area)return false;
+  if(!isView())evalAllBadges({silent:true,backfill:false});
+  const list=(Array.isArray(pids)?pids:[pids]).map(id=>getP(id)).filter(Boolean);
+  if(!list.length)return false;
+  area.innerHTML=list.map((p,i)=>{
+    const r=calcMonthlyReport(p,ym||undefined),g=pocketGameSummary(p.id);
+    const sepCls=i===0?'':(splitPage?' pr-doc-break':' pr-doc-gap');
+    return `<div class="pr-doc${sepCls}">${buildReportPrintHtml(p,r,g)}</div>`;
+  }).join('');
   return true;
 }
-function printReport(pid,ym){
+function printMultiReport(pids,ym,splitPage=true){
   if(typeof window.print!=='function'){toast('Cetak tidak didukung di perangkat ini');return}
-  ui.printPid=pid;ui.printYm=ym||'';
-  if(!fillPrintArea(pid,ui.printYm)){clearPrintArea();return}
-  requestAnimationFrame(()=>{
-    try{window.print()}catch(e){clearPrintArea();toast('Gagal membuka dialog cetak')}
-  });
+  const clean=(Array.isArray(pids)?pids:[pids]).filter(id=>!!getP(id));
+  if(!clean.length){toast('Pilih minimal 1 penabung');return}
+  ui.printPids=clean;ui.printYm=ym||'';ui.printSplit=!!splitPage;
+  if(!fillPrintArea(ui.printPids,ui.printYm,ui.printSplit)){clearPrintArea();return}
+  try{window.print()}catch(e){toast('Gagal membuka dialog cetak')}
+}
+function printReport(pid,ym){
+  printMultiReport([pid],ym,true);
 }
 
 // Game Matematika (Mudah: 10 soal/20d, Sedang: 10 soal/15d, Sulit: 10 soal/10d)
@@ -3065,7 +3318,7 @@ function tick(){
   if(catchUp())render();
   const curDay=dayKey(vnow());
   if(!ui.debtLastDay)ui.debtLastDay=curDay;
-  else if(ui.debtLastDay!==curDay){ui.debtLastDay=curDay;checkDueAlerts();}
+  else if(ui.debtLastDay!==curDay){ui.debtLastDay=curDay;if(evalAllBadges({silent:true}).length)render();checkDueAlerts();}
   let d=Math.max(0,nextB(vnow())-vnow());
   const dd=Math.floor(d/864e5);d%=864e5;
   $('dCd').textContent=(dd?dd+' hari ':'')+p2(Math.floor(d/36e5))+':'+p2(Math.floor(d%36e5/6e4))+':'+p2(Math.floor(d%6e4/1e3));
@@ -3073,8 +3326,10 @@ function tick(){
 load();document.querySelectorAll('[data-i]').forEach(e=>e.innerHTML=ic(e.dataset.i,+e.dataset.s||18));applyTheme();catchUp();evalAllBadges({silent:true,backfill:false});save();render();enterTab(1);tick();checkViewerHash().then(v=>{if(!v)setTimeout(()=>checkDueAlerts(),350)});
 setInterval(tick,1000);
 window.addEventListener('hashchange',()=>{checkViewerHash()});
-window.addEventListener('beforeprint',()=>{if(ui.printPid!=null)fillPrintArea(ui.printPid,ui.printYm)});
-window.addEventListener('afterprint',()=>{clearPrintArea()});
+window.addEventListener('beforeprint',()=>{
+  const a=$('printArea');
+  if(ui.printPids&&ui.printPids.length&&(!a||!a.innerHTML.trim()))fillPrintArea(ui.printPids,ui.printYm,ui.printSplit);
+});
 window.addEventListener('online',()=>{
   if(isView()&&ui.viewGistId)refreshGistViewer(false);
   else if(GC&&GC.token&&GC.gistId&&(GC.pending||GC.auto))syncToGist({force:false,quiet:true});
