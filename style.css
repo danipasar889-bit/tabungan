@@ -596,6 +596,16 @@ html[data-device="touch-desktop"] #toast{
   #printArea .pr-tx-t{color:#6b7280;font-variant-numeric:tabular-nums}
   #printArea .pr-tx-n{color:#4b5563;font-style:italic}
   #printArea .pr-tx-sep{color:#9ca3af;margin:0 2pt}
+  #printArea .pr-tx-list{display:block;margin:0;padding:0}
+  #printArea .pr-tx-row{display:flex;align-items:baseline;justify-content:space-between;gap:5pt;padding:.8pt 0;line-height:1.18}
+  #printArea .pr-tx-row+.pr-tx-row{border-top:.5pt dashed #e5e7eb;margin-top:.8pt;padding-top:1.2pt}
+  #printArea .pr-tx-main{min-width:0;flex:1}
+  #printArea .pr-tx-tag{display:inline-block;font-size:5.8pt;font-weight:800;padding:.4pt 3pt;border-radius:3pt;margin-right:3pt;vertical-align:baseline}
+  #printArea .pr-tx-tag-s{background:#ecfdf5;color:#0B7A55;border:.5pt solid #a7f3d0}
+  #printArea .pr-tx-tag-b{background:#eff6ff;color:#1d4ed8;border:.5pt solid #bfdbfe}
+  #printArea .pr-tx-tag-t{background:#fef2f2;color:#C0392B;border:.5pt solid #fecaca}
+  #printArea .pr-tx-tag-x{background:#f3f4f6;color:#374151;border:.5pt solid #d1d5db}
+  #printArea .pr-tx-amt{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:700;font-size:94%}
   #printArea .pr-aset-bar{display:flex;width:100%;height:5.5pt;border-radius:999px;overflow:hidden;background:#e5e7eb;margin:3pt 0 4pt}
   #printArea .pr-aset-p{display:block;height:100%;background:#0B7A55}
   #printArea .pr-aset-n{display:block;height:100%;background:#D97706}
@@ -633,3 +643,65 @@ html[data-device="touch-desktop"] #toast{
 .cg-frame{
   flex:1;width:100%;height:100%;border:0;display:block;background:#1c1b19;
 }
+
+/* ===== Streak Api Bertingkat & Pengingat Setor Harian ===== */
+.streak-pill{
+  --fc:#FB923C;--fb:rgba(251,146,60,.14);--fd:rgba(251,146,60,.38);
+  display:inline-flex;align-items:center;gap:.26rem;
+  font-size:.66rem;font-weight:800;line-height:1.1;
+  padding:.2rem .48rem .2rem .36rem;border-radius:999px;
+  background:var(--fb);border:1px solid var(--fd);color:var(--fc);
+  white-space:nowrap;cursor:pointer;
+  transition:transform .14s,filter .14s;
+}
+.streak-pill.off{
+  --fc:#94A0B4;--fb:rgba(148,160,180,.1);--fd:rgba(148,160,180,.25);
+  opacity:.78;
+}
+.flame-ic{display:inline-flex;align-items:center;justify-content:center;flex:none;filter:drop-shadow(0 0 4px var(--fd))}
+.streak-pill.hot .flame-ic{animation:flm 1.4s ease-in-out infinite alternate}
+@keyframes flm{from{transform:scale(.95)}to{transform:scale(1.1)}}
+@media (prefers-reduced-motion:reduce){.streak-pill.hot .flame-ic{animation:none}}
+
+.dep-pill{
+  display:inline-flex;align-items:center;gap:.26rem;
+  font-size:.66rem;font-weight:700;line-height:1.15;
+  padding:.2rem .5rem;border-radius:999px;white-space:nowrap;
+}
+.dep-pill.ok{background:rgba(52,211,153,.13);color:var(--ok);border:1px solid rgba(52,211,153,.3)}
+.dep-pill.warn{background:rgba(251,191,36,.13);color:var(--am);border:1px solid rgba(251,191,36,.35)}
+.dep-pill.due{background:var(--bad-bg);color:var(--bad);border:1px solid var(--bad-bd)}
+
+/* ===== Dana Aset di Kartu Kantong ===== */
+.pk-aset{
+  background:rgba(255,255,255,.025);
+  border:1px solid var(--ln);
+  border-radius:.72rem;
+  padding:.48rem .6rem;
+  margin-top:.55rem;
+}
+
+/* ===== Simulasi Naik Tingkatan (Ringkas) ===== */
+.tier-cmp{
+  background:rgba(0,0,0,.22);
+  border:1px solid var(--ln);
+  border-radius:.75rem;
+  padding:.52rem .68rem;
+  font-size:.71rem;
+}
+.tier-cmp-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem;margin-top:.35rem;text-align:center}
+.tier-cmp-item{background:rgba(255,255,255,.03);border:1px solid var(--ln);border-radius:.55rem;padding:.32rem .25rem}
+
+/* ===== Pengaturan Presisi & Sejajar ===== */
+.set-sec{padding-top:.75rem;border-top:1px solid var(--ln);display:flex;flex-direction:column;gap:.55rem}
+.set-sec:first-child{padding-top:0;border-top:0}
+.set-sec-t{font-size:.75rem;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:var(--mu)}
+.set-grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem}
+.set-row{
+  display:grid;grid-template-columns:minmax(0,1fr) 118px;align-items:center;gap:.65rem;
+  background:var(--in);border:1px solid var(--ln);border-radius:.75rem;padding:.5rem .72rem;
+}
+.set-row label{font-size:.78rem;font-weight:700;color:var(--tx);line-height:1.25}
+.set-row small{display:block;font-size:.67rem;font-weight:500;color:var(--mu);margin-top:.1rem}
+.set-row .inp{padding:.4rem .58rem;font-size:.82rem;text-align:right;font-variant-numeric:tabular-nums}
+.set-row input[type="time"].inp{text-align:center}
