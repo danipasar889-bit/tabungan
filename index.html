@@ -4,6 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#090B10">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.json">
   <title>Tabungan Imbal Hasil</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -119,10 +122,16 @@
             <div class="p-3.5 space-y-2.5 border-b" style="border-color:var(--ln)">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="min-w-0">
-                  <h3 class="font-extrabold text-sm leading-tight">Riwayat Transaksi</h3>
+                  <h3 class="font-extrabold text-sm leading-tight">Riwayat &amp; Kalender Mutasi</h3>
                   <p id="txSub" class="text-[11px] mu">Gulir ke area ini untuk menampilkan</p>
                 </div>
-                <select id="tSel" class="inp text-xs flex-none" style="width:auto;padding:.38rem .58rem" aria-label="Filter penabung" onchange="ui.tp=this.value==='all'?'all':+this.value;renderTx()"></select>
+                <div class="flex items-center gap-1.5 flex-none">
+                  <div class="tx-seg" role="tablist" aria-label="Tampilan riwayat">
+                    <button id="txTabList" type="button" class="tx-seg-b on" onclick="setTxView('list')">Daftar</button>
+                    <button id="txTabCal" type="button" class="tx-seg-b" onclick="setTxView('cal')">Kalender</button>
+                  </div>
+                  <select id="tSel" class="inp text-xs flex-none" style="width:auto;padding:.38rem .58rem" aria-label="Filter penabung" onchange="ui.tp=this.value==='all'?'all':+this.value;renderTx()"></select>
+                </div>
               </div>
               <div id="nf" class="flex flex-wrap items-center gap-2"></div>
             </div>
@@ -131,6 +140,7 @@
               <span>Gulir ke bawah untuk memunculkan riwayat secara bergiliran</span>
             </div>
             <div id="fList" class="tx-list"></div>
+            <div id="txCal" class="hidden p-3 space-y-2.5"></div>
           </div>
         </section>
 

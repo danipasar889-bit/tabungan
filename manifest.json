@@ -1,0 +1,26 @@
+{
+  "name": "Tabungan Imbal Hasil — Ramadhani Mubarak",
+  "short_name": "Tabungan Pro",
+  "description": "Aplikasi edukasi tabungan imbal hasil harian, lencana investor, analitik, hutang-piutang, dan permainan edukatif 100% offline.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#090B10",
+  "theme_color": "#090B10",
+  "lang": "id",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='42' fill='%23090B10'/%3E%3Crect x='14' y='14' width='164' height='164' rx='32' fill='%23121620' stroke='%2334D399' stroke-width='6'/%3E%3Cpath d='M96 42v108M124 62H82a20 20 0 0 0 0 40h28a20 20 0 0 1 0 40H64' fill='none' stroke='%2334D399' stroke-width='14' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23090B10'/%3E%3Crect x='36' y='36' width='440' height='440' rx='86' fill='%23121620' stroke='%2334D399' stroke-width='16'/%3E%3Cpath d='M256 112v288M330 166H218a54 54 0 0 0 0 108h76a54 54 0 0 1 0 108H170' fill='none' stroke='%2334D399' stroke-width='36' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
