@@ -77,9 +77,10 @@
               <p id="dHint" class="text-[11px] mu empty:hidden"></p>
               <p id="dSim" class="text-[11px] empty:hidden" style="color:var(--am)"></p>
 
-              <div id="dAct" class="grid grid-cols-3 gap-2">
+              <div id="dAct" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 <button type="button" class="btn pri text-xs sm:text-sm flex items-center justify-center gap-1.5" onclick="addPocket()"><span data-i="plus" data-s="15"></span><span>Kantong</span></button>
                 <button type="button" class="btn text-xs sm:text-sm flex items-center justify-center gap-1.5" onclick="transfer()"><span data-i="swap" data-s="15"></span><span>Transfer</span></button>
+                <button type="button" class="btn text-xs sm:text-sm flex items-center justify-center gap-1.5" onclick="openSplitDeposit()"><span data-i="layers" data-s="15"></span><span>Bagi Setor</span></button>
                 <button type="button" class="btn calc-bar text-xs sm:text-sm flex items-center justify-center gap-1.5" onclick="openCalc()"><span data-i="calc" data-s="15"></span><span>Hitung</span></button>
               </div>
 
@@ -92,7 +93,6 @@
               </div>
             </div>
 
-            <div id="dAsetBar" class="card p-3 hidden"></div>
             <div id="pt" class="grid grid-cols-3 gap-2"></div>
           </div>
 
@@ -208,10 +208,6 @@
             <div class="grid grid-cols-2 gap-2">
               <button id="mPickBtn" type="button" class="btn text-xs sm:text-sm" onclick="cairkanPilih()">Pilih Slot</button>
               <button id="mAllBtn" type="button" class="btn pri text-xs sm:text-sm" onclick="cairkanSemua()">Cairkan Semua</button>
-            </div>
-            <div class="pt-2.5 border-t space-y-2" style="border-color:var(--ln)">
-              <div id="mAsetSum"></div>
-              <button id="mAsetBtn" type="button" class="btn w-full text-xs sm:text-sm flex items-center justify-center gap-1.5" onclick="openAsetModal()"><span data-i="layers" data-s="15"></span><span>Dana Aset Produktif &amp; Non Produktif</span></button>
             </div>
           </div>
 

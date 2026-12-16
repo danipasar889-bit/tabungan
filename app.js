@@ -1,5 +1,5 @@
 const K='tabungan_bunga_v1';
-let S,ui={v:1,fp:'all',tp:'all',r2:'w',n2:{m:'m',c:0},chSel:null,mgrUnlocked:false,pinFail:0,pinLockUntil:0,badgeQ:[],badgeT:null,toastUntil:0,viewOnly:false,viewGen:0,viewCode:'',viewTrunc:false,viewGistId:'',viewEtag:'',viewRawBase:'',viewCheckedAt:0,viewOffline:false,viewLoading:false,viewIsPreview:false,gistSyncing:false,gistRequeue:false,gistErr:'',gistTimer:null,viewPollTimer:null,repPid:null,repDef:false,repSelKey:'',repLastKey:'',repCycleKey:'',printPids:[],printYm:'',printSplit:true,lastRepPid:null,txIO:null,txMoreIO:null,txScrollFn:null,txQueue:[],txQueueT:null,txRows:[],txRendered:0,txRevealed:false,txStarted:false,debtTab:'all',debtView:'list',debtType:'hutang',debtEditId:null,daQ:[],daIdx:0,daCurId:null,daTimer:null,daEndAt:0,daCanceled:false,debtLastDay:'',realS:null,mg:null,fg:null,txView:'list',calSel:'',chessUrl:null};
+let S,ui={v:1,fp:'all',tp:'all',r2:'w',n2:{m:'m',c:0},chSel:null,mgrUnlocked:false,pinFail:0,pinLockUntil:0,badgeQ:[],badgeT:null,toastUntil:0,viewOnly:false,viewGen:0,viewCode:'',viewTrunc:false,viewGistId:'',viewEtag:'',viewRawBase:'',viewCheckedAt:0,viewOffline:false,viewLoading:false,viewIsPreview:false,gistSyncing:false,gistRequeue:false,gistErr:'',gistTimer:null,viewPollTimer:null,repPid:null,repDef:false,repSelKey:'',repLastKey:'',repCycleKey:'',printPids:[],printYm:'',printSplit:true,lastRepPid:null,txIO:null,txMoreIO:null,txScrollFn:null,txQueue:[],txQueueT:null,txRows:[],txRendered:0,txRevealed:false,txStarted:false,debtTab:'all',debtView:'list',debtType:'hutang',debtEditId:null,daQ:[],daIdx:0,daCurId:null,daTimer:null,daEndAt:0,daCanceled:false,debtLastDay:'',realS:null,mg:null,fg:null,dg:null,ug:null,txView:'list',calSel:'',chessUrl:null};
 const isView=()=>!!ui.viewOnly;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -68,7 +68,7 @@ function withdrawPinMode(p){
   return null;
 }
 
-const def=()=>({set:{rate:2.5,tax:10,h:1,m:0,round:true,tierAuto:true},sec:{mgrHash:null,mgrHint:'',salt:'',wdPinAll:false},pk:[],mgr:0,mgrV:0,mgrArchTot:0,mgrArchOut:0,mgrW:[],hist:[],debts:[],ndid:1,aset:{dep:0,sbn:0,rd:0,shm:0,note:'',upd:0},last:null,off:0,nid:1,game:{v:2,pk:{}}});
+const def=()=>({set:{rate:2.5,tax:10,h:1,m:0,round:true,tierAuto:true},sec:{mgrHash:null,mgrHint:'',salt:'',wdPinAll:false},pk:[],mgr:0,mgrV:0,mgrArchTot:0,mgrArchOut:0,mgrW:[],hist:[],debts:[],ndid:1,last:null,off:0,nid:1,game:{v:2,pk:{}}});
 const hasValidGame=d=>!!(d&&d.game&&typeof d.game==='object'&&!Array.isArray(d.game)&&d.game.pk&&typeof d.game.pk==='object'&&!Array.isArray(d.game.pk));
 
 function migrateAll(doBackfill=false){
@@ -76,16 +76,14 @@ function migrateAll(doBackfill=false){
   if(S.set.tierAuto===undefined)S.set.tierAuto=true;
   S.sec=Object.assign({mgrHash:null,mgrHint:'',salt:'',wdPinAll:false},S.sec||{});
   S.mgrW=Array.isArray(S.mgrW)?S.mgrW:[];
-  S.aset=Object.assign({dep:0,sbn:0,rd:0,shm:0,note:'',upd:0},S.aset&&typeof S.aset==='object'?S.aset:{});
   if(typeof migrateDebts==='function')migrateDebts();
-  const anyPkAset=S.pk.some(p=>p&&p.aset&&((+p.aset.dep||0)+(+p.aset.sbn||0)+(+p.aset.rd||0)+(+p.aset.shm||0)>0));
-  S.pk.forEach((p,idx)=>{
+  S.pk.forEach(p=>{
     if(!p.pinMode)p.pinMode='global';
     if(p.pinHash===undefined)p.pinHash=null;
-    p.aset=Object.assign({dep:0,sbn:0,rd:0,shm:0,note:'',upd:0},p.aset&&typeof p.aset==='object'?p.aset:{});
-    if(!anyPkAset&&idx===0&&S.pk.length===1&&((+S.aset.dep||0)+(+S.aset.sbn||0)+(+S.aset.rd||0)+(+S.aset.shm||0)>0)){
-      p.aset=Object.assign({},S.aset);
-    }
+    if(!p.freq)p.freq='d';
+    if(p.wish===undefined)p.wish='';
+    if(!Array.isArray(p.msHit))p.msHit=[];
+    if(p.lockUntil===undefined)p.lockUntil='';
     p.streak=Object.assign({used:0,startTs:0,dead:false},p.streak&&typeof p.streak==='object'?p.streak:{});
     p.rew=Object.assign({rate:0,day:'',month:'',mCount:0,lastGame:''},p.rew&&typeof p.rew==='object'?p.rew:{});
     p.ch=p.ch&&typeof p.ch==='object'?p.ch:null;
@@ -152,11 +150,13 @@ const baseFeeOf=p=>{
   if(S.set.tierAuto!==false&&p)return tierOfPocket(p).fee;
   return S.set.tax;
 };
+const isTimeLocked=p=>!!(p&&p.lockUntil&&isYmd(p.lockUntil)&&dayKey(vnow())<p.lockUntil);
 const rateOf=p=>{
   const br=baseRateOf(p);
-  if(br<=0&&!(p&&p.rew&&+p.rew.rate>0))return 0;
+  const lk=isTimeLocked(p)?0.25:0;
+  if(br<=0&&lk<=0&&!(p&&p.rew&&+p.rew.rate>0))return 0;
   const b=p&&p.rew&&+p.rew.rate>0?Math.min(1,+p.rew.rate):0;
-  return +(br+b).toFixed(4);
+  return +(br+lk+b).toFixed(4);
 };
 const feeOf=p=>{
   const bf=baseFeeOf(p);
@@ -370,9 +370,11 @@ function render(){
   $('dSim').textContent=days>0?'Mode uji coba: waktu dimajukan '+days+' hari.':'';
   $('pockets').innerHTML=S.pk.length?S.pk.map(p=>{
     const c=calc(p),r=rateOf(p),fe=feeOf(p),dr=r/100/365*(1-fe/100),y=p.bal*(Math.pow(1+dr,365)-1),pinM=!vw&&withdrawPinMode(p),g=pocketGameSummary(p.id);
-    const bStyle=badgeStyleVars(g.cur),st=pocketStreakInfo(p),dep=dailyDepositStatus(p.id),ax=calcPocketAset(p),bw=pocketBonusInfo(p),ch=calcChallengeProgress(p);
+    const bStyle=badgeStyleVars(g.cur),st=pocketStreakInfo(p),dep=dailyDepositStatus(p.id),bw=pocketBonusInfo(p),ch=calcChallengeProgress(p),locked=isTimeLocked(p);
     const stCls=st.days>0?(st.lv>=4?' hot':''):' off',prioCls=g.cur.prio?' prio':'';
     const rewPill=bw.activeBonus>0?`<span class="rew-pill" title="Bonus bunga permainan 1 hari (fee +0,25%)">🎮 +${String(bw.activeBonus).replace('.',',')}%</span>`:'';
+    const lockPill=locked?`<span class="lock-pill" title="Dana terkunci hingga ${esc(fmtYmd(p.lockUntil))} (+0,25%/thn)">🔒 s.d. ${esc(fmtYmd(p.lockUntil))}</span>`:'';
+    const goldPill=dep.goldDisc?`<span class="gold-pill" title="Disiplin 4 periode berturut-turut (+1 pelindung streak)">🏅 Disiplin Emas</span>`:'';
     const chBox=ch
       ?`<div class="pk-ch" onclick="openChallengeModal(${p.id})"><div class="flex items-center justify-between gap-2 text-[10px] mb-1"><span style="color:var(--info)"><b>🎯 ${esc(ch.title)}</b></span><span class="num font-bold" style="color:${ch.done?'var(--ok)':'var(--tx)'}">${ch.done?'Selesai ✓':ch.progLabel}</span></div><div class="pg" style="height:5px"><i style="width:${ch.pct.toFixed(1)}%;background:${ch.done?'var(--ok)':'var(--info)'}"></i></div></div>`
       :(vw?'':`<button type="button" class="pk-ch w-full text-left flex items-center justify-between text-[10px]" style="color:var(--mu)" onclick="openChallengeModal(${p.id})"><span>🎯 Pasang Tantangan Menabung (7h / 30h)</span><span style="color:var(--info);font-weight:700">+ Mulai</span></button>`);
@@ -383,23 +385,19 @@ function render(){
             <p class="font-extrabold text-sm sm:text-base truncate">${p.icon||'🌱'} ${esc(p.name)}</p>
             <button type="button" class="pk-badge${prioCls}" style="${bStyle}" onclick="openBadgeGallery(${p.id})" title="${g.count}/${g.total} lencana · Ketuk untuk lihat keuntungan" aria-label="Lencana ${esc(g.level)}">${ic(g.cur.icon||'shield',12)}<span>${esc(g.level)}</span><span class="pk-badge-cnt num">${g.count}/${g.total}</span></button>
           </div>
-          <p class="text-[11px] mu mt-0.5">Imbal ${String(r).replace('.',',')}%/thn · Fee ${String(fe).replace('.',',')}%${p.rate!=null?' · khusus':''}</p>
+          <p class="text-[11px] mu mt-0.5">Imbal ${String(r).replace('.',',')}%/thn · Fee ${String(fe).replace('.',',')}%${locked?' · +0,25% kunci':''}${p.rate!=null?' · khusus':''}</p>
         </div>
-        ${vw?'':`<button class="btn ib flex-none" style="padding:.3rem .45rem" onclick="editPocket(${p.id})" aria-label="Ubah">${ic('edit',15)}</button>`}
+        <div class="flex items-center gap-1 flex-none">
+          <button type="button" class="btn ib" style="padding:.3rem .45rem" onclick="openWhatIf(${p.id})" title="Simulasi Proyeksi What-If" aria-label="Proyeksi">${ic('chart',15)}</button>
+          ${vw?'':`<button class="btn ib" style="padding:.3rem .45rem" onclick="editPocket(${p.id})" aria-label="Ubah">${ic('edit',15)}</button>`}
+        </div>
       </div>
       <div class="flex flex-wrap items-center gap-1.5 mt-2">
         <button type="button" class="streak-pill${stCls}" style="--fc:${st.col};--fb:${st.bg};--fd:${st.bd}" onclick="openStreakDetail(${p.id})" title="Ketuk untuk detail streak &amp; jatah pelindung"><span class="flame-ic">${flameSvg(st.lv,13)}</span><span class="num">${st.days>0?st.days+'h':'Padam'}</span><span class="mu font-semibold">· ${st.rem}/${st.quota}×</span></button>
         <span class="dep-pill ${dep.cls}">${dep.done?ic('check',11):''}<span>${esc(dep.label)}</span></span>
-        ${rewPill}
+        ${goldPill}${lockPill}${rewPill}
       </div>
       <p class="num text-2xl font-extrabold mt-2.5">${rp(p.bal)}</p>${goalHtml(p)}${chBox}${flowHtml(p)}
-      <div class="pk-aset">
-        <div class="flex items-center justify-between gap-2 text-[10px] mb-1">
-          <span style="color:var(--ok)"><b>Dikelola</b> <span class="num">${rp(ax.prod,0)}</span> (${ax.prodPct.toFixed(0)}%)</span>
-          <span style="color:var(--am)"><b>Belum</b> <span class="num">${rp(ax.nonProd,0)}</span></span>
-        </div>
-        <div class="aset-bar" style="height:5px"><i class="aset-p" style="width:${ax.prodPct.toFixed(1)}%"></i><i class="aset-n" style="width:${ax.nonPct.toFixed(1)}%"></i></div>
-      </div>
       <div class="text-xs mt-2.5 pt-2 border-t space-y-1${r>0?'':' off-rate'}" style="border-color:var(--ln)">
         <p class="flex justify-between gap-2"><span class="mu">Imbal cair besok</span><b class="num" style="color:var(--ok)">+${rpSm(c.n,2)}</b></p>
         <p class="flex justify-between gap-2"><span class="mu">Total imbal didapat</span><b class="num">${rpSm(p.int,2)}</b></p>
@@ -408,7 +406,7 @@ function render(){
       ${r>0?'':'<p class="text-[11px] mu mt-1.5">Imbal hasil 0% — aktifkan di Pengaturan bila ingin simulasi</p>'}
       ${vw?'':`<div class="flex gap-2 mt-3">
         <button class="btn ok flex-1 text-xs sm:text-sm" onclick="money(${p.id},1)">Setor</button>
-        <button class="btn flex-1 text-xs sm:text-sm flex items-center justify-center gap-1.5" onclick="money(${p.id},-1)">${pinM?ic('lock',13):''}<span>Tarik</span></button>
+        <button class="btn flex-1 text-xs sm:text-sm flex items-center justify-center gap-1.5" ${locked?'disabled':''} onclick="money(${p.id},-1)">${locked?ic('lock',13):(pinM?ic('lock',13):'')}<span>${locked?'Terkunci':'Tarik'}</span></button>
       </div>`}
     </div>`}).join(''):`<div class="card p-6 text-center sm:col-span-2 lg:col-span-3"><p class="font-bold">Belum ada tabungan</p><p class="mu text-sm mt-1">${vw?'Belum ada kantong tabungan pada data yang dibagikan.':'Tekan “+ Baru”, beri nama, lalu mulai menyetor.'}</p></div>`;
   renderTx();renderFin();renderExtra();if($('debtM')&&ui.debtView==='list'&&!isView())renderDebtsList();
@@ -752,7 +750,13 @@ function renderFin(){
 
 const hLab=h=>h.type==='bunga'?'Bunga cair harian':h.type==='setor'?'Setor':h.type==='tarik'?'Tarik':(h.dir==='out'?'Transfer ke ':'Transfer dari ')+esc(h.other||'');
 const hOut=h=>h.type==='tarik'||(h.type==='transfer'&&h.dir==='out');
-const goalHtml=p=>{if(!p.goal)return'';const pc=Math.min(100,p.bal/p.goal*100);return `<div class="mt-2"><div class="pg"><i style="width:${pc}%;background:${p.color||'#0f9d8a'}"></i></div><p class="text-xs mu mt-1">${pc.toFixed(0)}% dari ${rp(p.goal,0)}${p.bal>=p.goal?' · tercapai 🎉':''}</p></div>`};
+const goalHtml=p=>{
+  if(!p.goal)return'';
+  const pc=Math.min(100,p.bal/p.goal*100);
+  const wish=p.wish?`<p class="text-[11px] font-bold mb-1 truncate" style="color:var(--pri)">✨ Impian: ${esc(p.wish)}</p>`:'';
+  const dots=[25,50,75,100].map(m=>`<span class="ms-dot${pc+1e-9>=m?' hit':''}">${m}%</span>`).join('');
+  return `<div class="ms-wrap">${wish}<div class="pg"><i style="width:${pc}%;background:${p.color||'#0f9d8a'}"></i></div><div class="ms-dots">${dots}</div><p class="text-[11px] mu mt-1">${pc.toFixed(0)}% dari ${rp(p.goal,0)}${p.bal>=p.goal?' · tercapai 🎉':''}</p></div>`;
+};
 function savePF(){try{localStorage.setItem('tabungan_pref',JSON.stringify(PF))}catch(e){}}
 const isDark=()=>true;
 function applyTheme(){const r=document.documentElement;r.setAttribute('data-theme','dark');if(PF.theme){delete PF.theme;savePF()}const tb=$('thBtn');if(tb)tb.classList.add('hidden');$('eye').innerHTML=ic(PF.hide?'eyeoff':'eye',18)}
@@ -805,8 +809,18 @@ function pocketForm(p){
   const opts=gOn
     ?[['global','PIN Pengelola (ikut global)'],['custom','PIN khusus kantong ini'],['off','Tanpa PIN (kecualikan dari global)']]
     :[['global','Nonaktif (ikut global)'],['mgr','Pakai PIN Pengelola'],['custom','PIN khusus kantong ini'],...(pm==='off'?[['off','Tanpa PIN']]:[])];
+  const fq=p&&p.freq?p.freq:'d';
   return fld('fName','Nama tabungan',p?p.name:'','placeholder="mis. Tabungan Adik A"')+
     fld('fGoal','Target saldo Rp (opsional)',p&&p.goal?dots(String(Math.round(p.goal))):'','inputmode="numeric" placeholder="mis. 1.000.000" oninput="this.value=dots(this.value.replace(/\\D/g,\'\'))"')+
+    fld('fWish','Impian / Wishlist target (opsional)',p&&p.wish?p.wish:'','placeholder="mis. Beli Sepeda, Laptop Sekolah" maxlength="60"')+
+    `<div class="grid grid-cols-2 gap-2">
+      <label class="block text-sm"><span class="mu">Jadwal Komitmen</span>
+        <select id="fFreq" class="inp mt-1 text-xs sm:text-sm">${[['d','Harian'],['w','Mingguan'],['m','Bulanan']].map(o=>`<option value="${o[0]}"${fq===o[0]?' selected':''}>${o[1]}</option>`).join('')}</select>
+      </label>
+      <label class="block text-sm"><span class="mu">Kunci Dana s.d. (+0,25%)</span>
+        <input id="fLock" type="date" class="inp mt-1 text-xs sm:text-sm" value="${esc(p&&p.lockUntil?p.lockUntil:'')}">
+      </label>
+    </div>`+
     `<div><p class="text-sm mu mb-1">Ikon</p><div id="pIc" class="flex flex-wrap gap-2">${ICONS.map(i=>`<button type="button" class="chip${i===ic0?' sel':''}" data-v="${i}" onclick="pick('pIc',this)">${i}</button>`).join('')}</div></div>`+
     `<div><p class="text-sm mu mb-1">Warna</p><div id="pCo" class="flex gap-2">${COLS.map(c=>`<button type="button" class="sw${c===co?' sel':''}" style="background:${c}" data-v="${c}" onclick="pick('pCo',this)" aria-label="Warna"></button>`).join('')}</div></div>`+
     `<div class="pt-2 border-t space-y-2" style="border-color:var(--ln)">
@@ -832,7 +846,8 @@ function readForm(p){
       newPin=p1;
     }
   }
-  return{n,g:g>0?g:null,i:pv('pIc')||ICONS[0],c:pv('pCo')||COLS[0],pm,newPin};
+  const wish=($('fWish')?.value||'').trim(),freq=$('fFreq')?.value||'d',lockUntil=$('fLock')?.value||'';
+  return{n,g:g>0?g:null,wish,freq,lockUntil:isYmd(lockUntil)?lockUntil:'',i:pv('pIc')||ICONS[0],c:pv('pCo')||COLS[0],pm,newPin};
 }
 
 function shortRp(n){
@@ -930,7 +945,7 @@ const flow=pid=>{let i=0,o=0;S.hist.forEach(h=>{if(h.pid!==pid)return;if(h.type=
 const flowTiles=(i,o,sm)=>[['Masuk',i,'var(--ok)'],['Keluar',o,'var(--bad)'],['Bersih',i-o,'var(--tx)']].map(x=>`<div class="tile"${sm?' style="padding:.4rem"':''}><p class="${sm?'text-[10px]':'text-xs'} mu">${x[0]}</p><p class="num ${sm?'text-[11px]':'text-sm sm:text-lg'} mt-1 break-words" style="color:${x[2]}">${rp(x[1])}</p></div>`).join('');
 const flowHtml=p=>{const f=flow(p.id);return `<div class="grid grid-cols-3 gap-1 mt-3">${flowTiles(f.i,f.o,1)}</div>`};
 
-function renderExtra(){spark();renderIns();renderDashAset();if(!isView())renderMgr();donut();
+function renderExtra(){spark();renderIns();if(!isView())renderMgr();donut();
   let i=0,o=0;S.hist.forEach(h=>{if(h.type==='setor'||h.type==='bunga')i+=h.amt;else if(h.type==='tarik')o+=h.amt});
   $('pt').innerHTML=flowTiles(i,o,0).replace('>Masuk<','>Pemasukan<').replace('>Keluar<','>Pengeluaran<').replace('>Bersih<','>Kas Bersih<');
   renderNav();if(ui.v===4&&(!rateOn()||isView()))enterTab(1);
@@ -967,138 +982,12 @@ function mgrCardHtml({title,color,av,tot,out,penabungInt,onCair,sub}){
       <p class="flex justify-between gap-2"><span class="mu">Sudah dicairkan</span><span class="num" style="color:var(--bad)">${rpSm(out,4)}</span></p>
       ${penabungInt!=null?`<p class="flex justify-between gap-2 pt-1.5 mt-1 border-t" style="border-color:var(--ln)"><span class="mu">Bunga bersih penabung</span><b class="num" style="color:var(--ok)">${rpSm(penabungInt,2)}</b></p>`:''}
     </div>
-    <div class="flex gap-2 mt-3">
-      ${penabungInt!=null?`<button type="button" class="btn flex-1 text-xs" onclick="openAsetModal(${onCair.replace(/[^0-9]/g,'')})">Kelola Aset</button>`:''}
-      <button class="btn pri flex-1 text-xs sm:text-sm flex items-center justify-center gap-1.5" ${av>1e-9?'':'disabled'} onclick="${onCair}">${ic('lock',13)}<span>Cairkan</span></button>
-    </div>
+    <button class="btn pri w-full mt-3 text-sm flex items-center justify-center gap-1.5" ${av>1e-9?'':'disabled'} onclick="${onCair}">${ic('lock',14)}<span>Cairkan slot ini</span></button>
   </div>`;
 }
 
-
-// Dana Aset Produktif & Non Produktif (Per Penabung di Kantong, Kelola di Pengelola, Ringkas di Ringkasan & Cetak PDF)
-function calcPocketAset(p){
-  const a=p&&p.aset?p.aset:{dep:0,sbn:0,rd:0,shm:0,note:'',upd:0};
-  const bal=Math.max(0,+(p&&p.bal)||0);
-  const dep=Math.max(0,+a.dep||0),sbn=Math.max(0,+a.sbn||0),rd=Math.max(0,+a.rd||0),shm=Math.max(0,+a.shm||0);
-  const prod=dep+sbn+rd+shm;
-  const nonProd=Math.max(0,bal-prod);
-  const over=Math.max(0,prod-bal);
-  const base=Math.max(bal,prod,1);
-  const prodPct=bal>1e-9?Math.min(100,prod/base*100):(prod>1e-9?100:0);
-  const nonPct=bal>1e-9?Math.max(0,100-prodPct):0;
-  return{bal,dep,sbn,rd,shm,prod,nonProd,over,prodPct,nonPct,note:a.note||'',upd:+a.upd||0};
-}
-function calcAset(){
-  let totDana=0,dep=0,sbn=0,rd=0,shm=0;
-  (S&&Array.isArray(S.pk)?S.pk:[]).forEach(p=>{
-    const x=calcPocketAset(p);
-    totDana+=x.bal;dep+=x.dep;sbn+=x.sbn;rd+=x.rd;shm+=x.shm;
-  });
-  const prod=dep+sbn+rd+shm;
-  const nonProd=Math.max(0,totDana-prod);
-  const over=Math.max(0,prod-totDana);
-  const base=Math.max(totDana,prod,1);
-  const prodPct=totDana>1e-9?Math.min(100,prod/base*100):(prod>1e-9?100:0);
-  const nonPct=totDana>1e-9?Math.max(0,100-prodPct):0;
-  return{totDana,dep,sbn,rd,shm,prod,nonProd,over,prodPct,nonPct};
-}
-function renderDashAset(){
-  const el=$('dAsetBar');if(!el)return;
-  if(!S.pk.length){el.classList.add('hidden');return}
-  el.classList.remove('hidden');
-  const x=calcAset();
-  el.innerHTML=`<div class="space-y-1.5">
-    <div class="flex items-center justify-between gap-2 text-[11px]">
-      <span class="font-bold">Status Dana Kelolaan</span>
-      <span class="mu num">${x.prodPct.toFixed(0)}% produktif</span>
-    </div>
-    <div class="aset-bar" style="height:7px"><i class="aset-p" style="width:${x.prodPct.toFixed(1)}%"></i><i class="aset-n" style="width:${x.nonPct.toFixed(1)}%"></i></div>
-    <div class="flex items-center justify-between gap-2 text-[11px]">
-      <span style="color:var(--ok)">Dikelola: <b class="num">${rp(x.prod,0)}</b></span>
-      <span style="color:var(--am)">Belum dikelola: <b class="num">${rp(x.nonProd,0)}</b></span>
-    </div>
-  </div>`;
-}
-function renderMgrAset(){
-  const el=$('mAsetSum');if(!el)return;
-  const x=calcAset();
-  el.innerHTML=`<div class="space-y-1.5">
-    <div class="flex items-center justify-between text-[11px]">
-      <span style="color:var(--ok)"><b>Dikelola:</b> <span class="num">${rp(x.prod,0)}</span> (${x.prodPct.toFixed(0)}%)</span>
-      <span style="color:var(--am)"><b>Belum dikelola:</b> <span class="num">${rp(x.nonProd,0)}</span> (${x.nonPct.toFixed(0)}%)</span>
-    </div>
-    <div class="aset-bar"><i class="aset-p" style="width:${x.prodPct.toFixed(1)}%"></i><i class="aset-n" style="width:${x.nonPct.toFixed(1)}%"></i></div>
-  </div>`;
-}
-function syncAsetPreview(){
-  const pid=+$('asPk')?.value,p=getP(pid);
-  const g=id=>{const v=numOf(id);return isNaN(v)||v<0?0:v};
-  const dep=g('asDep'),sbn=g('asSbn'),rd=g('asRd'),shm=g('asShm');
-  const tot=p?Math.max(0,p.bal||0):0;
-  const prod=dep+sbn+rd+shm,nonP=Math.max(0,tot-prod),over=Math.max(0,prod-tot);
-  const base=Math.max(tot,prod,1),pPct=tot>1e-9?Math.min(100,prod/base*100):(prod>1e-9?100:0),nPct=tot>1e-9?Math.max(0,100-pPct):0;
-  const pe=$('asPrevProd'),ne=$('asPrevNon'),be=$('asPrevBar'),we=$('asPrevWarn');
-  if(pe)pe.textContent=`${rp(prod,0)} (${pPct.toFixed(0)}%)`;
-  if(ne)ne.textContent=`${rp(nonP,0)} (${nPct.toFixed(0)}%)`;
-  if(be)be.innerHTML=`<i class="aset-p" style="width:${pPct.toFixed(1)}%"></i><i class="aset-n" style="width:${nPct.toFixed(1)}%"></i>`;
-  if(we){
-    we.classList.toggle('hidden',over<=1e-9);
-    we.textContent=over>1e-9?`Perhatian: Total aset produktif melebihi saldo penabung sebesar ${rp(over,0)}.`:'';
-  }
-}
-function fillAsetRem(id){
-  const p=getP(+$('asPk')?.value);
-  const g=k=>{const v=numOf(k);return isNaN(v)||v<0?0:v};
-  const tot=p?Math.max(0,p.bal||0):0;
-  const others=['asDep','asSbn','asRd','asShm'].filter(k=>k!==id).reduce((s,k)=>s+g(k),0);
-  const rem=Math.max(0,Math.round(tot-others));
-  const el=$(id);if(!el)return;
-  el.value=dots(String(rem));delete el.dataset.v;
-  syncAsetPreview();
-}
-function openAsetModal(pid){if(isView())return;
-  if(!S.pk.length){toast('Belum ada kantong tabungan');return}
-  const p=getP(pid)||S.pk[0];
-  const x=calcPocketAset(p);
-  const fA=(id,lab,val)=>`<div><div class="flex items-center justify-between gap-2"><span class="text-xs mu">${lab}</span><button type="button" class="lnk text-[11px]" onclick="fillAsetRem('${id}')">Isi sisa</button></div><input id="${id}" class="inp mt-1 text-sm" inputmode="numeric" value="${val>0?dots(String(Math.round(val))):''}" placeholder="0" oninput="fmtIn(this);syncAsetPreview()"></div>`;
-  modal('Dana Aset Produktif & Non Produktif',
-    `<label class="block text-xs"><span class="mu">Pilih slot penabung</span>
-      <select id="asPk" class="inp mt-1 text-sm" onchange="openAsetModal(+this.value)">${S.pk.map(k=>`<option value="${k.id}"${k.id===p.id?' selected':''}>${esc((k.icon||'🌱')+' '+k.name)} · ${rp(k.bal,0)}</option>`).join('')}</select>
-    </label>
-    <div class="tile space-y-2">
-      <p class="flex justify-between text-xs"><span class="mu">Saldo ${esc(p.name)}</span><b class="num">${rp(x.bal,0)}</b></p>
-      <div class="grid grid-cols-2 gap-2 pt-1">
-        <div class="p-2 rounded-lg" style="background:var(--pri-bg);border:1px solid var(--pri-bd)">
-          <p class="text-[10px]" style="color:var(--ok)">Dana Dikelola (Produktif)</p>
-          <p id="asPrevProd" class="num text-xs sm:text-sm mt-0.5" style="color:var(--ok)">${rp(x.prod,0)} (${x.prodPct.toFixed(0)}%)</p>
-        </div>
-        <div class="p-2 rounded-lg" style="background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.35)">
-          <p class="text-[10px]" style="color:var(--am)">Dana Belum Dikelola</p>
-          <p id="asPrevNon" class="num text-xs sm:text-sm mt-0.5" style="color:var(--am)">${rp(x.nonProd,0)} (${x.nonPct.toFixed(0)}%)</p>
-        </div>
-      </div>
-      <div id="asPrevBar" class="aset-bar"><i class="aset-p" style="width:${x.prodPct.toFixed(1)}%"></i><i class="aset-n" style="width:${x.nonPct.toFixed(1)}%"></i></div>
-      <p id="asPrevWarn" class="${x.over>1e-9?'':'hidden'} text-[11px]" style="color:var(--bad)">${x.over>1e-9?`Perhatian: Total aset produktif melebihi saldo penabung sebesar ${rp(x.over,0)}.`:''}</p>
-    </div>
-    <p class="text-xs font-bold">Rincian Aset Produktif</p>
-    <div class="space-y-2.5">
-      ${fA('asDep','Deposito & Tabungan Berjangka',x.dep)}
-      ${fA('asSbn','Obligasi & Surat Berharga Negara (SBN)',x.sbn)}
-      ${fA('asRd','Reksa Dana',x.rd)}
-      ${fA('asShm','Saham',x.shm)}
-    </div>
-    ${fld('asNote','Catatan alokasi (opsional)',x.note,'placeholder="mis. kas non produktif disiapkan untuk pencairan" maxlength="100"')}
-    <p class="text-[11px] mu">Tampil di kartu <b>Kantong</b> penabung, <b>Ringkasan</b>, dan <b>Ringkasan bulanan</b> di Cetak &amp; PDF.</p>`,
-    ()=>{
-      const cur=getP(+$('asPk')?.value)||p;
-      const g=id=>{const v=numOf(id);return isNaN(v)||v<0?0:v};
-      cur.aset={dep:g('asDep'),sbn:g('asSbn'),rd:g('asRd'),shm:g('asShm'),note:($('asNote').value||'').trim(),upd:vnow()};
-      save();render();toast('Alokasi aset '+cur.name+' disimpan');
-    },'Simpan');
-}
 
 function renderMgr(){
-  renderMgrAset();
   const avAll=mgrAvAll(),totAll=mgrTotAll(),outAll=mgrOut(),leg=mgrLegacyOut();
   $('mAv').textContent=rpSm(avAll,2);$('mTot').textContent=rpSm(totAll,2);$('mWtot').textContent=rpSm(outAll,2);
   $('mAllBtn').disabled=avAll<=1e-9;$('mPickBtn').disabled=avAll<=1e-9;
@@ -1257,9 +1146,9 @@ function openMenu(){const it=(i,t,f,sub,badge='')=>`<button class="btn w-full fl
       :'Hubungkan GitHub Gist untuk pantau otomatis';
   const devWaUrl='https://wa.me/6281528416232?text='+encodeURIComponent('Halo Developer, saya ingin melaporkan saran/bug pada aplikasi Tabungan Imbal Hasil: ');
   const bugBtn=`<a href="${devWaUrl}" target="_blank" rel="noopener" class="btn w-full flex items-center gap-3" style="text-align:left;text-decoration:none" onclick="closeM()"><span style="color:var(--pri);flex:none">${ic('bug',18)}</span><span class="min-w-0 flex-1"><span class="block">Laporkan Saran &amp; Bug</span><span class="block text-[11px] font-normal mu">Langsung ke WhatsApp developer (081528416232)</span></span></a>`;
-  modal('Menu',`<div class="grid gap-2">${dbBtn}${it('game','Permainan','openGames()','Matematika, Catur Stockfish &amp; Edukasi Finansial')}${it('cloud',vwLbl,'openViewerModal()',vwSub)}${it('chat','Kak Saku AI','openAI()','Pendamping menabung offline')}${bugBtn}${it('info','Tentang aplikasi','about()')}</div>`)}
+  modal('Menu',`<div class="grid gap-2">${dbBtn}${it('game','Permainan','openGames()','Catur Stockfish, Domino, UNO, Matematika &amp; Finansial')}${it('cloud',vwLbl,'openViewerModal()',vwSub)}${it('chat','Kak Saku AI','openAI()','Pendamping menabung offline')}${bugBtn}${it('info','Tentang aplikasi','about()')}</div>`)}
 
-const QCH=['Evaluasi tabunganku','Status lencana & naik level','Cek streak & pelindung','Porsi dana dikelola','Cek hutang & piutang','Bonus bunga game','Simulasi nabung 5rb/hari'];
+const QCH=['Evaluasi tabunganku','Status lencana & naik level','Cek streak & Disiplin Emas','Cek kunci dana & wishlist','Cek hutang & piutang','Bonus bunga game','Simulasi nabung 5rb/hari'];
 function streakDays(){const lt=S.hist.filter(h=>h.type==='tarik').reduce((a,h)=>Math.max(a,h.ts),0),f0=S.hist.length?Math.min(...S.hist.map(h=>h.ts)):vnow();return Math.max(0,Math.floor((vnow()-(lt||f0))/864e5))}
 function aiHello(){
   if(!S.pk.length)return 'Halo, aku <b>Kak Saku</b> 👋<br>Belum ada kantong nih. Yuk buat kantong pertamamu lewat tombol <b>+ Kantong</b>, nanti aku bantu pantau ya!';
@@ -1340,11 +1229,21 @@ function aiReply(q){
       return `🔥 <b>${esc(p.name)}</b>: <b>${st.days>0?st.days+' hari':'Padam'}</b> (${esc(st.name)})<br>• Sisa pelindung streak: <b>${st.rem} / ${st.quota}×</b>`+(st.days>0?`<br>• Menuju tingkat api berikutnya: <b>${st.nextDays} hari</b>`:'<br>• Yuk setor hari ini supaya api menyala lagi!');
     }).join('<br><br>');
   }
-  if(/aset|produktif|dikelola|kelola/.test(t)){
+  if(/kunci|lock|berjangka|deposito|wishlist|impian|milestone/.test(t)){
     if(!S.pk.length)return 'Belum ada kantong tabungan.';
-    const ax=calcAset();
-    const perPk=S.pk.map(p=>{const x=calcPocketAset(p);return `• ${esc(p.name)}: dikelola <b>${rp(x.prod,0)}</b> (${x.prodPct.toFixed(0)}%), belum <b>${rp(x.nonProd,0)}</b>`}).join('<br>');
-    return `💼 <b>Status Dana Kelolaan Global</b><br>• Dana dikelola (produktif): <b>${rp(ax.prod,0)}</b> (${ax.prodPct.toFixed(0)}%)<br>• Dana belum dikelola: <b>${rp(ax.nonProd,0)}</b> (${ax.nonPct.toFixed(0)}%)<br><br>${perPk}`;
+    return S.pk.map(p=>{
+      const lk=isTimeLocked(p)?`🔒 Terkunci s.d. <b>${esc(fmtYmd(p.lockUntil))}</b> (+0,25%/thn)`:'🔓 Bebas tarik';
+      const wl=p.goal?`🎯 ${p.wish?`<b>${esc(p.wish)}</b> · `:''}${Math.min(100,p.bal/p.goal*100).toFixed(0)}% dari ${rp(p.goal,0)}`:'Belum ada target';
+      return `<b>${esc(p.name)}</b><br>• ${lk}<br>• ${wl}`;
+    }).join('<br><br>');
+  }
+  if(/proyeksi|what.?if|bagi setor|split|disiplin|emas|jadwal|komitmen/.test(t)){
+    if(!S.pk.length)return 'Buat kantong dulu, lalu kamu bisa pakai <b>Proyeksi What-If</b> (ikon grafik di kartu kantong) atau <b>Bagi Setor</b> di halaman Ringkasan!';
+    const fLbl={d:'Harian',w:'Mingguan',m:'Bulanan'};
+    return S.pk.map(p=>{
+      const dp=dailyDepositStatus(p.id);
+      return `<b>${esc(p.name)}</b> · Komitmen <b>${fLbl[p.freq||'d']}</b><br>• ${dp.goldDisc?'🏅 <b>Disiplin Emas aktif!</b> (+1 pelindung streak)':`Konsistensi: ${dp.consec}/4 periode menuju Disiplin Emas`}`;
+    }).join('<br><br>')+'<br><br>💡 Gunakan tombol <b>Bagi Setor</b> di Ringkasan untuk membagi 1 setoran ke semua kantong sekaligus, atau ikon grafik di kartu kantong untuk simulasi <b>Proyeksi 1–10 tahun</b>.';
   }
   if(/hutang|utang|piutang|tagih/.test(t)){
     if(isView())return 'Catatan hutang & piutang bersifat pribadi dan tidak ditampilkan di Mode Penonton.';
@@ -1361,7 +1260,7 @@ function aiReply(q){
     }).join('<br><br>');
   }
   if(/investasi|invest/.test(t))return '🌳 Investasi artinya menaruh uang supaya bertumbuh. Dasarnya: uang yang disimpan + waktu + hasil (seperti bunga). Mulai kecil, rutin, dan sabar. Di sini kamu belajar dasarnya lewat bunga majemuk.';
-  return 'Hmm, aku belum paham maksudmu 🙈 Coba tanyakan:<br>• <i>Evaluasi tabunganku</i><br>• <i>Status lencana &amp; naik level</i><br>• <i>Cek streak &amp; pelindung</i><br>• <i>Porsi dana dikelola</i><br>• <i>Cek hutang &amp; piutang</i><br>• <i>Bonus bunga game</i><br>• <i>Simulasi nabung 5rb/hari</i>'}
+  return 'Hmm, aku belum paham maksudmu 🙈 Coba tanyakan:<br>• <i>Evaluasi tabunganku</i><br>• <i>Status lencana &amp; naik level</i><br>• <i>Cek streak &amp; pelindung</i><br>• <i>Cek kunci dana &amp; wishlist</i><br>• <i>Cek jadwal komitmen &amp; Disiplin Emas</i><br>• <i>Cek hutang &amp; piutang</i><br>• <i>Bonus bunga game</i><br>• <i>Simulasi nabung 5rb/hari</i>'}
 function openAI(){
   if($('ai'))return;
   if(!ui.ai||!ui.ai.length)ui.ai=[{r:'a',h:aiHello()}];
@@ -1436,7 +1335,7 @@ function addPocket(){if(isView())return;
     const f=readForm();if(f.err)return f.err;
     const commit=()=>{
       const id=S.nid++;
-      S.pk.push({id,name:f.n,bal:0,int:0,mgrTot:0,mgrOut:0,rate:null,goal:f.g,icon:f.i,color:f.c,pinMode:f.pm,pinHash:f.pm==='custom'?hashPin(f.newPin,'pk:'+id):null});
+      S.pk.push({id,name:f.n,bal:0,int:0,mgrTot:0,mgrOut:0,rate:null,goal:f.g,wish:f.wish,freq:f.freq,lockUntil:f.lockUntil,msHit:[],icon:f.i,color:f.c,pinMode:f.pm,pinHash:f.pm==='custom'?hashPin(f.newPin,'pk:'+id):null,streak:{used:0,startTs:0,dead:false},rew:{rate:0,day:'',month:'',mCount:0,lastGame:''},ch:null});
       save();render();toast('Tabungan ditambahkan');
     };
     if(f.pm==='mgr'&&!hasMgrPin()){
@@ -1456,7 +1355,7 @@ function editPocket(id){if(isView())return;
     const pinChanged=(p.pinMode||'global')!==f.pm||!!f.newPin;
     const commit=()=>{
       const oldName=p.name;
-      p.name=f.n;p.goal=f.g;p.icon=f.i;p.color=f.c;p.rate=r;
+      p.name=f.n;p.goal=f.g;p.wish=f.wish;p.freq=f.freq;p.lockUntil=f.lockUntil;p.icon=f.i;p.color=f.c;p.rate=r;
       p.pinMode=f.pm;
       if(f.pm==='custom'&&f.newPin)p.pinHash=hashPin(f.newPin,'pk:'+p.id);
       else if(f.pm!=='custom')p.pinHash=null;
@@ -1494,7 +1393,9 @@ function delPocket(id){if(isView())return;
   },'Ya, hapus','bad');
 }
 function money(id,dir){if(isView())return;
-  const p=getP(id),setor=dir>0,mgrRem=!setor?slotMgrAv(p):0,needPin=!setor&&!!withdrawPinMode(p);
+  const p=getP(id),setor=dir>0;
+  if(!setor&&isTimeLocked(p)){toast('Dana terkunci hingga '+fmtYmd(p.lockUntil));return}
+  const mgrRem=!setor?slotMgrAv(p):0,needPin=!setor&&!!withdrawPinMode(p);
   const settleInfo=mgrRem>1e-9?`<p class="text-xs p-2.5 rounded-lg" style="background:var(--in)">Jika tarik semua, serahkan ke penabung <b class="num">${rp(p.bal)}</b>. Fee pengelola slot ini <b class="num" style="color:var(--am)">${rpSm(mgrRem,4)}</b> tetap terpisah dan siap dicairkan di menu Pengelola.</p>`:'';
   modal((setor?'Setor ke ':'Tarik dari ')+esc(p.name),`<p class="text-sm mu">Saldo saat ini ${rp(p.bal)}</p>${settleInfo}`+amtBlock('fAmt',setor?null:p.bal)+fld('fNote','Catatan (opsional)','','placeholder="mis. uang saku, jajan, bonus"'),()=>{
     const rawIn=numOf('fAmt'),a=setor?rawIn:snapAmt(rawIn,p.bal,isAllPicked('fAmt'));
@@ -1509,6 +1410,7 @@ function money(id,dir){if(isView())return;
       if(setor){
         if(!p.streak)p.streak={used:0,startTs:0,dead:false};
         if(p.streak.dead||!p.streak.startTs){p.streak.dead=false;p.streak.startTs=ts}
+        checkMilestones(p);
       }else if(preStreak&&preStreak.days>0){
         if(!p.streak)p.streak={used:0,startTs:0,dead:false};
         if(preStreak.rem>0){
@@ -1541,6 +1443,7 @@ function transfer(){if(isView())return;
     const f=getP(+$('tF').value),t=getP(+$('tT').value);
     const a=snapAmt(numOf('fAmt'),f.bal,isAllPicked('fAmt'));
     if(f.id===t.id)return'Pilih dua kantong yang berbeda.';
+    if(isTimeLocked(f))return'Kantong '+f.name+' sedang terkunci hingga '+fmtYmd(f.lockUntil)+'.';
     if(!(a>0))return'Masukkan jumlah lebih dari 0.';
     if(a>f.bal+1e-9)return'Saldo tidak cukup.';
     const amt=Math.min(a,f.bal),note=$('fNote').value.trim();
@@ -1739,7 +1642,8 @@ function pocketStreakInfo(p,rows){
   const pid=pk?pk.id:p;
   const list=rows||S.hist.filter(h=>h.pid===pid);
   const tier=tierOfPocket(pk);
-  const quota=tier.quota||1;
+  const gBonus=(pk&&typeof dailyDepositStatus==='function'&&dailyDepositStatus(pk.id).goldDisc)?1:0;
+  const quota=(tier.quota||1)+gBonus;
   const st=pk&&pk.streak?pk.streak:{used:0,startTs:0,dead:false};
   const used=Math.max(0,+st.used||0),rem=Math.max(0,quota-used);
   let days=0;
@@ -1808,22 +1712,59 @@ function openStreakDetail(pid){
       <p class="text-[11px] mu pt-1 border-t" style="border-color:var(--ln)">Streak padam jika ada penarikan dan jatah pelindung habis. Setelah 50 hari, tiap tingkat api berikutnya naik 1,25× lipat.</p>
     </div>`);
 }
+function checkMilestones(p){
+  if(!p||!p.goal||p.goal<=0)return;
+  if(!Array.isArray(p.msHit))p.msHit=[];
+  const pc=p.bal/p.goal*100;
+  let newest=0;
+  [25,50,75,100].forEach(m=>{if(pc+1e-9>=m&&!p.msHit.includes(m)){p.msHit.push(m);newest=m}});
+  if(newest>0){
+    const wTxt=p.wish?` (“${p.wish}”)`:'';
+    setTimeout(()=>toast(`🎉 Milestone ${newest}% tercapai untuk ${p.name}${wTxt}!`,3600),350);
+  }
+}
 function dailyDepositStatus(pid){
-  const td=dayKey(vnow());
+  const p=getP(pid),freq=p&&p.freq?p.freq:'d',now=vnow(),td=dayKey(now);
+  const deps=S.hist.filter(h=>h.pid===pid&&h.type==='setor');
+  let consec=0;
+  if(freq==='d'){
+    const dSet=new Set(deps.map(h=>dayKey(h.ts)));
+    const cur=new Date(now);
+    if(!dSet.has(dayKey(cur.getTime())))cur.setDate(cur.getDate()-1);
+    while(dSet.has(dayKey(cur.getTime()))&&consec<60){consec++;cur.setDate(cur.getDate()-1)}
+  }else if(freq==='w'){
+    const wSet=new Set(deps.map(h=>pk(h.ts,'w')));
+    let curW=pk(now,'w');
+    if(!wSet.has(curW))curW-=7*864e5;
+    while(wSet.has(curW)&&consec<20){consec++;curW-=7*864e5}
+  }else{
+    const mSet=new Set(deps.map(h=>dayKey(h.ts).slice(0,7)));
+    const cur=new Date(now);cur.setDate(1);
+    const kOf=d=>d.getFullYear()+'-'+p2(d.getMonth()+1);
+    if(!mSet.has(kOf(cur)))cur.setMonth(cur.getMonth()-1);
+    while(mSet.has(kOf(cur))&&consec<24){consec++;cur.setMonth(cur.getMonth()-1)}
+  }
+  const goldDisc=consec>=4;
+  if(freq==='w'){
+    const curW=pk(now,'w'),done=deps.some(h=>pk(h.ts,'w')===curW);
+    return{done,goldDisc,consec,freq,label:done?'Sudah setor minggu ini':'Belum setor minggu ini',cls:done?'ok':'warn'};
+  }
+  if(freq==='m'){
+    const curM=td.slice(0,7),done=deps.some(h=>dayKey(h.ts).slice(0,7)===curM);
+    return{done,goldDisc,consec,freq,label:done?'Sudah setor bulan ini':'Belum setor bulan ini',cls:done?'ok':'warn'};
+  }
   let lastDepTs=0,doneToday=false;
-  for(let i=0;i<S.hist.length;i++){
-    const h=S.hist[i];
-    if(h.pid!==pid||h.type!=='setor')continue;
+  for(let i=0;i<deps.length;i++){
+    const h=deps[i];
     if(dayKey(h.ts)===td){doneToday=true;break}
     if(h.ts>lastDepTs)lastDepTs=h.ts;
   }
-  if(doneToday)return{done:true,minAmt:2000,mult:1,missedDays:0,label:'Sudah setor hari ini',cls:'ok'};
-  if(!lastDepTs)return{done:false,minAmt:2000,mult:1,missedDays:0,label:'Belum setor · min Rp2rb',cls:'warn'};
-  const diff=diffYmd(dayKey(lastDepTs),td);
-  const missed=Math.max(0,diff-1);
-  if(missed<=0)return{done:false,minAmt:2000,mult:1,missedDays:0,label:'Belum setor · min Rp2rb',cls:'warn'};
+  if(doneToday)return{done:true,goldDisc,consec,freq,minAmt:2000,mult:1,missedDays:0,label:'Sudah setor hari ini',cls:'ok'};
+  if(!lastDepTs)return{done:false,goldDisc,consec,freq,minAmt:2000,mult:1,missedDays:0,label:'Belum setor · min Rp2rb',cls:'warn'};
+  const diff=diffYmd(dayKey(lastDepTs),td),missed=Math.max(0,diff-1);
+  if(missed<=0)return{done:false,goldDisc,consec,freq,minAmt:2000,mult:1,missedDays:0,label:'Belum setor · min Rp2rb',cls:'warn'};
   const mult=Math.pow(2,Math.min(missed,6)),minAmt=2000*mult;
-  return{done:false,minAmt,mult,missedDays:missed,label:`Terlewat ${missed}h · min ${shortRp(minAmt)} (${mult}×)`,cls:'due'};
+  return{done:false,goldDisc,consec,freq,minAmt,mult,missedDays:missed,label:`Terlewat ${missed}h · min ${shortRp(minAmt)} (${mult}×)`,cls:'due'};
 }
 
 function evalPocketBadges(p,opts={},rows){
@@ -2343,16 +2284,11 @@ function copyReport(pid,ym){
 function buildReportPrintHtml(p,r,g){
   const iconTxt=p.icon?`${esc(p.icon)} `:'';
   const printedAt=reportClock();
-  // Urutan Ringkasan bulanan: Dana dikelola & belum dikelola -> Jumlah transaksi -> Keuntungan bersih (paling bawah)
-  const ax=calcPocketAset(p);
+  // Urutan Ringkasan bulanan: Jumlah transaksi di atas Keuntungan bersih (paling bawah)
   const rawRows=reportRows(r).filter(x=>x[0]!=='Saldo awal bulan'&&x[0]!=='Saldo akhir bulan');
   const netRow=rawRows.find(x=>x[0]==='Keuntungan bersih');
   const txRow=rawRows.find(x=>x[0]==='Jumlah transaksi');
   const rowsList=rawRows.filter(x=>x[0]!=='Keuntungan bersih'&&x[0]!=='Jumlah transaksi');
-  rowsList.push(
-    ['Dana dikelola',`${rp(ax.prod,0)}${ax.bal>1e-9?' ('+ax.prodPct.toFixed(0)+'%)':''}`,'var(--ok)'],
-    ['Dana belum dikelola',`${rp(ax.nonProd,0)}${ax.bal>1e-9?' ('+ax.nonPct.toFixed(0)+'%)':''}`,'var(--am)']
-  );
   if(txRow)rowsList.push(txRow);
   if(netRow)rowsList.push(netRow);
   const rowsHtml=rowsList.map(x=>{
@@ -2829,6 +2765,414 @@ function renderFinEnd(){
     </div>`;
 }
 
+
+
+// ===== 1. Simulasi Proyeksi "What-If" Interaktif per Kantong =====
+function openWhatIf(pid){
+  const p=getP(pid);if(!p)return;
+  ui.wf={pid:p.id,freq:'m',amt:100000,yrs:3};
+  modal('Proyeksi What-If · '+esc(p.name),
+    `<div class="tile space-y-1 text-xs">
+      <p class="flex justify-between"><span class="mu">Saldo awal</span><b class="num">${rp(p.bal,0)}</b></p>
+      <p class="flex justify-between"><span class="mu">Imbal hasil &amp; Fee aktif</span><b class="num" style="color:var(--ok)">${String(rateOf(p)).replace('.',',')}%/thn · Fee ${String(feeOf(p)).replace('.',',')}%</b></p>
+    </div>
+    <div class="flex gap-2">
+      <button id="wfM" type="button" class="btn pri flex-1 text-xs" onclick="setWfFreq('m')">Setoran Bulanan</button>
+      <button id="wfW" type="button" class="btn flex-1 text-xs" onclick="setWfFreq('w')">Setoran Mingguan</button>
+    </div>
+    <div class="space-y-1">
+      <div class="flex justify-between text-xs"><span id="wfAmtLbl" class="mu">Setoran rutin / bulan</span><b id="wfAmtVal" class="num">Rp100.000</b></div>
+      <input id="wfAmt" type="range" class="rng" min="10000" max="2000000" step="10000" value="100000" oninput="syncWhatIf()">
+    </div>
+    <div class="space-y-1">
+      <div class="flex justify-between text-xs"><span class="mu">Durasi menabung</span><b id="wfYrVal" class="num">3 tahun</b></div>
+      <input id="wfYr" type="range" class="rng" min="1" max="10" step="1" value="3" oninput="syncWhatIf()">
+    </div>
+    <div id="wfOut" class="tile space-y-2.5"></div>`);
+  syncWhatIf();
+}
+function setWfFreq(f){
+  if(!ui.wf)return;
+  ui.wf.freq=f;
+  const bm=$('wfM'),bw=$('wfW'),sl=$('wfAmt'),lb=$('wfAmtLbl');
+  if(bm)bm.classList.toggle('pri',f==='m');
+  if(bw)bw.classList.toggle('pri',f==='w');
+  if(lb)lb.textContent=f==='m'?'Setoran rutin / bulan':'Setoran rutin / minggu';
+  if(sl){sl.max=f==='m'?'2000000':'500000';sl.step=f==='m'?'10000':'5000';if(+sl.value>+sl.max)sl.value=sl.max}
+  syncWhatIf();
+}
+function syncWhatIf(){
+  if(!ui.wf)return;
+  const p=getP(ui.wf.pid);if(!p)return;
+  const amt=+$('wfAmt')?.value||0,yrs=+$('wfYr')?.value||1,freq=ui.wf.freq||'m';
+  if($('wfAmtVal'))$('wfAmtVal').textContent=fmt(amt,0);
+  if($('wfYrVal'))$('wfYrVal').textContent=yrs+' tahun';
+  const days=yrs*365,per=freq==='m'?30:7;
+  const dr=rateOf(p)/100/365*(1-feeOf(p)/100);
+  let bal=p.bal||0,cap=p.bal||0;
+  for(let d=0;d<days;d++){if(d%per===0){bal+=amt;cap+=amt}bal+=bal*dr}
+  const profit=Math.max(0,bal-cap),tot=Math.max(1,bal);
+  const capPct=cap/tot*100,intPct=100-capPct;
+  const out=$('wfOut');
+  if(out)out.innerHTML=`
+    <div class="text-center">
+      <p class="text-[11px] mu">Perkiraan Saldo Akhir (${yrs} tahun)</p>
+      <p class="num text-2xl font-extrabold mt-0.5" style="color:var(--ok)">${rp(bal,0)}</p>
+    </div>
+    <div class="wf-bar"><i class="wf-cap" style="width:${capPct.toFixed(1)}%"></i><i class="wf-int" style="width:${intPct.toFixed(1)}%"></i></div>
+    <div class="grid grid-cols-2 gap-2 text-xs">
+      <div class="p-2 rounded-lg" style="background:rgba(56,189,248,.1);border:1px solid rgba(56,189,248,.3)"><span class="mu block text-[10px]">Total Pokok Setoran</span><b class="num" style="color:var(--info)">${rp(cap,0)} (${capPct.toFixed(0)}%)</b></div>
+      <div class="p-2 rounded-lg" style="background:var(--pri-bg);border:1px solid var(--pri-bd)"><span class="mu block text-[10px]">Imbal Hasil Majemuk</span><b class="num" style="color:var(--ok)">+${rp(profit,0)} (${intPct.toFixed(0)}%)</b></div>
+    </div>`;
+}
+
+// ===== 2. Setor Bagi Otomatis (Auto-Split Deposit) =====
+function openSplitDeposit(){if(isView())return;
+  if(S.pk.length<2)return modal('Bagi Setor Otomatis','<p class="text-sm">Butuh minimal 2 kantong tabungan untuk menggunakan fitur Bagi Setor.</p>');
+  const n=S.pk.length,base=Math.floor(100/n),rem=100-base*n;
+  const rows=S.pk.map((p,i)=>`<div class="flex items-center justify-between gap-2 tile" style="padding:.48rem .65rem">
+      <div class="min-w-0 flex-1"><p class="text-xs font-bold truncate">${p.icon||'🌱'} ${esc(p.name)}</p><p id="spAmt_${p.id}" class="text-[11px] mu num">Rp0</p></div>
+      <div class="flex items-center gap-1 flex-none"><input id="spPct_${p.id}" type="number" min="0" max="100" class="inp num text-xs text-right" style="width:66px;padding:.35rem .45rem" value="${base+(i===0?rem:0)}" oninput="syncSplitPrev()"><span class="text-xs mu font-bold">%</span></div>
+    </div>`).join('');
+  modal('Bagi Setor Otomatis',
+    amtBlock('spTot',null)+
+    `<div class="flex items-center justify-between gap-2">
+      <span class="text-xs font-bold">Porsi pembagian (<span id="spSum" class="num" style="color:var(--ok)">100%</span>)</span>
+      <button type="button" class="lnk text-xs" onclick="splitEvenPreset()">Bagi Rata</button>
+    </div>
+    <div class="space-y-1.5 max-h-56 overflow-auto">${rows}</div>`+
+    fld('spNote','Catatan (opsional)','','placeholder="mis. uang saku bulanan"'),
+    ()=>{
+      const tot=numOf('spTot');if(!(tot>0))return'Masukkan total setoran lebih dari 0.';
+      let sumP=0;const parts=[];
+      S.pk.forEach(p=>{const v=Math.max(0,parseFloat($('spPct_'+p.id)?.value)||0);sumP+=v;parts.push({p,pct:v})});
+      if(Math.abs(sumP-100)>0.01)return`Total persentase harus tepat 100% (sekarang ${sumP.toFixed(0)}%).`;
+      const ts=vnow(),note=($('spNote')?.value||'').trim()||'Bagi Setor Otomatis';
+      let allocated=0;
+      const active=parts.filter(x=>x.pct>0);
+      active.forEach((x,i)=>{
+        const amt=i===active.length-1?Math.max(0,tot-allocated):(isRound()?Math.round(tot*x.pct/100):+(tot*x.pct/100).toFixed(2));
+        allocated+=amt;
+        if(amt>0){
+          x.p.bal+=amt;
+          S.hist.push({ts,type:'setor',pid:x.p.id,name:x.p.name,amt,note});
+          if(!x.p.streak)x.p.streak={used:0,startTs:0,dead:false};
+          if(x.p.streak.dead||!x.p.streak.startTs){x.p.streak.dead=false;x.p.streak.startTs=ts}
+          checkMilestones(x.p);
+        }
+      });
+      save();render();toast(`Berhasil membagi ${rp(tot,0)} ke ${active.length} kantong!`);
+    },'Setor Semua','ok');
+  const tEl=$('spTot');if(tEl)tEl.addEventListener('input',syncSplitPrev);
+  syncSplitPrev();
+}
+function splitEvenPreset(){
+  const n=S.pk.length,base=Math.floor(100/n),rem=100-base*n;
+  S.pk.forEach((p,i)=>{const e=$('spPct_'+p.id);if(e)e.value=base+(i===0?rem:0)});
+  syncSplitPrev();
+}
+function syncSplitPrev(){
+  const tot=numOf('spTot')||0;let sumP=0;
+  S.pk.forEach(p=>{
+    const pct=Math.max(0,parseFloat($('spPct_'+p.id)?.value)||0);
+    sumP+=pct;
+    const ae=$('spAmt_'+p.id);if(ae)ae.textContent=rp(tot>0?tot*pct/100:0,0);
+  });
+  const se=$('spSum');
+  if(se){se.textContent=sumP.toFixed(0)+'%';se.style.color=Math.abs(sumP-100)<=0.01?'var(--ok)':'var(--bad)'}
+}
+
+// ===== 3. Permainan Baru: DOMINO (GAPLE) 1 vs AI Cerdas =====
+function openDomino(){
+  if($('dg'))return;
+  const d=document.createElement('div');
+  d.id='dg';d.className='fixed inset-0 z-50 flex items-end sm:items-center justify-center';
+  d.style.background='rgba(5,15,20,.68)';
+  d.innerHTML=`<div class="card aip sheet-card flex flex-col w-full sm:max-w-lg p-5">
+    <div class="flex items-center justify-between gap-2 pb-3 mb-3" style="border-bottom:1px solid var(--ln)">
+      <div class="flex items-center gap-2"><span style="color:var(--pri)">🁣</span><div><p class="font-extrabold leading-tight">Domino (Gaple) · AI Cerdas</p><p class="text-[11px] mu">Habiskan batumu lebih dulu untuk bonus bunga!</p></div></div>
+      <button type="button" class="btn ib" onclick="closeDomino()" aria-label="Tutup">${ic('x')}</button>
+    </div>
+    <div id="dgB" class="space-y-3"></div>
+  </div>`;
+  document.body.appendChild(d);
+  startDomino();
+}
+function closeDomino(){ui.dg=null;const d=$('dg');if(d)d.remove()}
+function startDomino(){
+  const deck=[];
+  for(let a=0;a<=6;a++)for(let b=a;b<=6;b++)deck.push([a,b]);
+  for(let i=deck.length-1;i>0;i--){const j=rnd(0,i);[deck[i],deck[j]]=[deck[j],deck[i]]}
+  ui.dg={p:deck.slice(0,7),ai:deck.slice(7,14),pool:deck.slice(14),board:[],left:null,right:null,turn:'p',pass:0,msg:'Giliranmu! Pilih batu untuk diletakkan.',over:false,pickSide:null};
+  renderDomino();
+}
+function domCanPlay(tile,g){
+  if(!g.board.length)return true;
+  return tile[0]===g.left||tile[1]===g.left||tile[0]===g.right||tile[1]===g.right;
+}
+function domPlace(who,idx,side){
+  const g=ui.dg;if(!g||g.over)return;
+  const hand=who==='p'?g.p:g.ai;
+  const tile=hand.splice(idx,1)[0];
+  if(!g.board.length){
+    g.board.push(tile);g.left=tile[0];g.right=tile[1];
+  }else if(side==='L'){
+    const t=tile[1]===g.left?tile:[tile[1],tile[0]];
+    g.board.unshift(t);g.left=t[0];
+  }else{
+    const t=tile[0]===g.right?tile:[tile[1],tile[0]];
+    g.board.push(t);g.right=t[1];
+  }
+  g.pass=0;g.pickSide=null;
+  if(!hand.length){finishDomino(who==='p'?'win':'lose',who==='p'?'Semua batumu habis!':'Batu AI habis duluan.');return}
+  g.turn=who==='p'?'ai':'p';
+  g.msg=g.turn==='p'?'Giliranmu melangkah.':'AI sedang menghitung langkah…';
+  renderDomino();
+  if(g.turn==='ai')setTimeout(domAiTurn,520);
+}
+function domPlayerTap(idx){
+  const g=ui.dg;if(!g||g.over||g.turn!=='p')return;
+  const t=g.p[idx];if(!t||!domCanPlay(t,g))return;
+  if(!g.board.length){domPlace('p',idx,'R');return}
+  const canL=t[0]===g.left||t[1]===g.left,canR=t[0]===g.right||t[1]===g.right;
+  if(canL&&canR&&g.left!==g.right){g.pickSide=idx;renderDomino();return}
+  domPlace('p',idx,canL?'L':'R');
+}
+function domDrawOrPass(){
+  const g=ui.dg;if(!g||g.over||g.turn!=='p')return;
+  if(g.pool.length){
+    const t=g.pool.pop();g.p.push(t);
+    g.msg=`Kamu mengambil batu [${t[0]}|${t[1]}].`;
+    renderDomino();
+  }else{
+    g.pass++;
+    if(g.pass>=2){finishDomino('deadlock','Permainan terkunci (Deadlock) — dihitung sisa titik!');return}
+    g.turn='ai';g.msg='Kamu lewat (Pass). Giliran AI…';
+    renderDomino();setTimeout(domAiTurn,520);
+  }
+}
+function domAiTurn(){
+  const g=ui.dg;if(!g||g.over||g.turn!=='ai')return;
+  let moves=[];
+  g.ai.forEach((t,i)=>{
+    if(!g.board.length){moves.push({i,side:'R',t});return}
+    if(t[0]===g.left||t[1]===g.left)moves.push({i,side:'L',t});
+    if((t[0]===g.right||t[1]===g.right)&&(g.left!==g.right))moves.push({i,side:'R',t});
+  });
+  if(!moves.length){
+    if(g.pool.length){g.ai.push(g.pool.pop());g.msg='AI mengambil batu dari tumpukan…';renderDomino();setTimeout(domAiTurn,380);return}
+    g.pass++;
+    if(g.pass>=2){finishDomino('deadlock','Permainan terkunci (Deadlock) — dihitung sisa titik!');return}
+    g.turn='p';g.msg='AI lewat (Pass)! Giliranmu.';renderDomino();return;
+  }
+  const freq=[0,0,0,0,0,0,0];g.ai.forEach(t=>{freq[t[0]]++;if(t[1]!==t[0])freq[t[1]]++});
+  moves.sort((a,b)=>{
+    const sc=m=>{
+      const dbl=m.t[0]===m.t[1]?12:0;
+      const pts=m.t[0]+m.t[1];
+      const endVal=m.side==='L'?(m.t[1]===g.left?m.t[0]:m.t[1]):(m.t[0]===g.right?m.t[1]:m.t[0]);
+      return dbl+pts*1.4+(freq[endVal]||0)*4;
+    };
+    return sc(b)-sc(a);
+  });
+  const best=moves[0];
+  domPlace('ai',best.i,best.side);
+}
+function finishDomino(res,reason){
+  const g=ui.dg;if(!g)return;
+  g.over=true;
+  const pPts=g.p.reduce((s,t)=>s+t[0]+t[1],0),aiPts=g.ai.reduce((s,t)=>s+t[0]+t[1],0);
+  let won=res==='win',draw=false;
+  if(res==='deadlock'){if(pPts<aiPts)won=true;else if(pPts===aiPts)draw=true}
+  const bonus=won?Math.min(1,Math.max(0.45,+(0.5+Math.min(0.5,aiPts/60)).toFixed(2))):draw?0.35:0;
+  g.result={won,draw,reason,pPts,aiPts,bonus};
+  renderDomino();
+}
+function renderDomino(){
+  const g=ui.dg,b=$('dgB');if(!g||!b)return;
+  if(g.over&&g.result){
+    const r=g.result;
+    b.innerHTML=`<div class="tile text-center py-5 space-y-1.5">
+        <p class="text-3xl">${r.won?'🏆':r.draw?'🤝':'🤖'}</p>
+        <p class="font-extrabold text-lg">${r.won?'Kamu Menang!':r.draw?'Seri!':'AI Menang'}</p>
+        <p class="text-xs mu">${esc(r.reason)}</p>
+        <p class="text-xs num">Sisa titikmu: <b>${r.pPts}</b> · Sisa titik AI: <b>${r.aiPts}</b></p>
+      </div>
+      ${(!isView()&&S.pk.length)?`<button type="button" class="btn ok w-full text-xs sm:text-sm" onclick="closeDomino();offerGameReward('Domino (Gaple)',${r.bonus},'${r.won?'Menang':'Selesai'} · Sisa titik ${r.pPts} vs AI ${r.aiPts}')">🎁 Klaim Bonus Bunga (+${String(r.bonus).replace('.',',')}% / 1 hari)</button>`:''}
+      <div class="grid grid-cols-2 gap-2"><button type="button" class="btn pri text-sm" onclick="startDomino()">Main lagi</button><button type="button" class="btn text-sm" onclick="closeDomino()">Tutup</button></div>`;
+    return;
+  }
+  const hasPlay=g.p.some(t=>domCanPlay(t,g));
+  const bdHtml=g.board.length
+    ?g.board.map(t=>`<div class="dom-tile h"><span class="dp">${t[0]}</span><span class="dp">${t[1]}</span></div>`).join('')
+    :'<p class="text-xs mu mx-auto">Papan masih kosong — letakkan batu pertama</p>';
+  const pickBox=g.pickSide!=null
+    ?`<div class="tile flex items-center justify-between gap-2 text-xs"><span>Letakkan di sisi mana?</span><div class="flex gap-2"><button type="button" class="btn pri text-xs" onclick="domPlace('p',${g.pickSide},'L')">← Kiri (${g.left})</button><button type="button" class="btn pri text-xs" onclick="domPlace('p',${g.pickSide},'R')">Kanan (${g.right}) →</button></div></div>`:'';
+  const handHtml=g.p.map((t,i)=>{
+    const ok=g.turn==='p'&&domCanPlay(t,g);
+    return `<button type="button" class="dom-tile v ${ok?'play':'dim'}" ${ok?'':'disabled'} onclick="domPlayerTap(${i})"><span class="dp">${t[0]}</span><span class="dp">${t[1]}</span></button>`;
+  }).join('');
+  b.innerHTML=`<div class="flex items-center justify-between text-xs">
+      <span class="pill" style="background:var(--in);color:var(--tx)">🤖 AI: <b class="num">${g.ai.length}</b> batu</span>
+      <span class="pill" style="background:var(--pri-bg);color:var(--pri)">Tumpukan: <b class="num">${g.pool.length}</b></span>
+    </div>
+    <p class="text-xs font-bold text-center">${esc(g.msg)}</p>
+    <div class="dom-board">${bdHtml}</div>
+    ${pickBox}
+    <div class="space-y-1.5">
+      <div class="flex items-center justify-between text-xs"><span class="mu">Batu Kamu (${g.p.length})</span>${g.turn==='p'&&!hasPlay?`<button type="button" class="btn pri text-xs" style="padding:.28rem .65rem" onclick="domDrawOrPass()">${g.pool.length?'Ambil Batu':'Lewat (Pass)'}</button>`:''}</div>
+      <div class="flex flex-wrap gap-2 justify-center">${handHtml}</div>
+    </div>`;
+}
+
+// ===== 4. Permainan Baru: UNO 1 vs AI Cerdas =====
+const UNO_COLS=['r','b','g','y'],UNO_CN={r:'Merah',b:'Biru',g:'Hijau',y:'Kuning'};
+function openUno(){
+  if($('ug'))return;
+  const d=document.createElement('div');
+  d.id='ug';d.className='fixed inset-0 z-50 flex items-end sm:items-center justify-center';
+  d.style.background='rgba(5,15,20,.68)';
+  d.innerHTML=`<div class="card aip sheet-card flex flex-col w-full sm:max-w-lg p-5">
+    <div class="flex items-center justify-between gap-2 pb-3 mb-3" style="border-bottom:1px solid var(--ln)">
+      <div class="flex items-center gap-2"><span style="color:var(--bad)">🃏</span><div><p class="font-extrabold leading-tight">UNO · AI Cerdas</p><p class="text-[11px] mu">Habiskan kartumu &amp; raih bonus bunga!</p></div></div>
+      <button type="button" class="btn ib" onclick="closeUno()" aria-label="Tutup">${ic('x')}</button>
+    </div>
+    <div id="ugB" class="space-y-3"></div>
+  </div>`;
+  document.body.appendChild(d);
+  startUno();
+}
+function closeUno(){ui.ug=null;const d=$('ug');if(d)d.remove()}
+function makeUnoDeck(){
+  const dk=[];
+  UNO_COLS.forEach(c=>{
+    dk.push({c,v:'0'});
+    ['1','2','3','4','5','6','7','8','9','⊘','⇄','+2'].forEach(v=>{dk.push({c,v});dk.push({c,v})});
+  });
+  for(let i=0;i<4;i++){dk.push({c:'w',v:'W'});dk.push({c:'w',v:'+4'})}
+  for(let i=dk.length-1;i>0;i--){const j=rnd(0,i);[dk[i],dk[j]]=[dk[j],dk[i]]}
+  return dk;
+}
+function startUno(){
+  const dk=makeUnoDeck();
+  const p=dk.splice(0,7),ai=dk.splice(0,7);
+  let top=dk.pop();
+  while(top.c==='w'){dk.unshift(top);top=dk.pop()}
+  ui.ug={deck:dk,discard:[top],p,ai,curCol:top.c,turn:'p',pickCol:null,unoCalled:false,msg:'Giliranmu! Mainkan kartu cocok warna/angka.',over:false};
+  renderUno();
+}
+function unoDrawCard(g){
+  if(!g.deck.length&&g.discard.length>1){
+    const top=g.discard.pop();g.deck=g.discard.splice(0);
+    for(let i=g.deck.length-1;i>0;i--){const j=rnd(0,i);[g.deck[i],g.deck[j]]=[g.deck[j],g.deck[i]]}
+    g.discard=[top];
+  }
+  return g.deck.pop()||null;
+}
+function unoCanPlay(card,g){
+  const top=g.discard[g.discard.length-1];
+  return card.c==='w'||card.c===g.curCol||card.v===top.v;
+}
+function unoPlay(who,idx,chosenCol){
+  const g=ui.ug;if(!g||g.over)return;
+  const hand=who==='p'?g.p:g.ai,opp=who==='p'?g.ai:g.p;
+  const card=hand.splice(idx,1)[0];
+  g.discard.push(card);
+  g.curCol=card.c==='w'?(chosenCol||'r'):card.c;
+  g.pickCol=null;
+  if(!hand.length){finishUno(who==='p');return}
+  if(who==='p'&&hand.length===1&&!g.unoCalled){
+    const pen=unoDrawCard(g);if(pen)hand.push(pen);
+    g.msg='Lupa tekan UNO! Kena penalti +1 kartu.';
+  }else if(who==='p')g.unoCalled=false;
+
+  let skipOpp=false;
+  if(card.v==='⊘'||card.v==='⇄'){skipOpp=true;g.msg=`${who==='p'?'Kamu':'AI'} main ${card.v} — giliran lanjut!`}
+  else if(card.v==='+2'){for(let k=0;k<2;k++){const c=unoDrawCard(g);if(c)opp.push(c)}skipOpp=true;g.msg=`${who==='p'?'AI':'Kamu'} ambil +2 kartu!`}
+  else if(card.v==='+4'){for(let k=0;k<4;k++){const c=unoDrawCard(g);if(c)opp.push(c)}skipOpp=true;g.msg=`Wild +4 (${UNO_CN[g.curCol]})! ${who==='p'?'AI':'Kamu'} ambil +4!`}
+  else g.msg=`${who==='p'?'Kamu':'AI'} main ${card.v==='W'?'Wild':card.v} (${UNO_CN[g.curCol]}).`;
+
+  g.turn=skipOpp?who:(who==='p'?'ai':'p');
+  renderUno();
+  if(g.turn==='ai')setTimeout(unoAiTurn,600);
+}
+function unoTap(idx){
+  const g=ui.ug;if(!g||g.over||g.turn!=='p')return;
+  const c=g.p[idx];if(!c||!unoCanPlay(c,g))return;
+  if(c.c==='w'){g.pickCol=idx;renderUno();return}
+  unoPlay('p',idx,c.c);
+}
+function unoPlayerDraw(){
+  const g=ui.ug;if(!g||g.over||g.turn!=='p')return;
+  const c=unoDrawCard(g);if(c)g.p.push(c);
+  g.turn='ai';g.msg='Kamu ambil 1 kartu. Giliran AI…';
+  renderUno();setTimeout(unoAiTurn,550);
+}
+function unoAiTurn(){
+  const g=ui.ug;if(!g||g.over||g.turn!=='ai')return;
+  const playable=[];
+  g.ai.forEach((c,i)=>{if(unoCanPlay(c,g))playable.push({c,i})});
+  if(!playable.length){
+    const c=unoDrawCard(g);if(c)g.ai.push(c);
+    g.turn='p';g.msg='AI ambil 1 kartu. Giliranmu!';renderUno();return;
+  }
+  const colCnt={r:0,b:0,g:0,y:0};g.ai.forEach(x=>{if(x.c!=='w')colCnt[x.c]++});
+  const bestCol=UNO_COLS.slice().sort((a,b)=>colCnt[b]-colCnt[a])[0];
+  const urgent=g.p.length<=2;
+  playable.sort((a,b)=>{
+    const sc=x=>{
+      if(x.c.c==='w')return urgent&&x.c.v==='+4'?90:5;
+      if(x.c.v==='+2'||x.c.v==='⊘'||x.c.v==='⇄')return urgent?80:45;
+      return 30+(colCnt[x.c.c]||0)*4;
+    };
+    return sc(b)-sc(a);
+  });
+  const pick=playable[0];
+  unoPlay('ai',pick.i,bestCol);
+}
+function finishUno(won){
+  const g=ui.ug;if(!g)return;
+  g.over=true;
+  const bonus=won?Math.min(1,Math.max(0.5,+(0.55+Math.min(0.45,g.ai.length*0.07)).toFixed(2))):0;
+  g.result={won,aiLeft:g.ai.length,pLeft:g.p.length,bonus};
+  renderUno();
+}
+function renderUno(){
+  const g=ui.ug,b=$('ugB');if(!g||!b)return;
+  if(g.over&&g.result){
+    const r=g.result;
+    b.innerHTML=`<div class="tile text-center py-5 space-y-1.5">
+        <p class="text-3xl">${r.won?'🏆':'🤖'}</p>
+        <p class="font-extrabold text-lg">${r.won?'UNO! Kamu Menang!':'AI Menang!'}</p>
+        <p class="text-xs mu">${r.won?`AI masih memegang ${r.aiLeft} kartu.`:`Kamu masih memegang ${r.pLeft} kartu.`}</p>
+      </div>
+      ${(!isView()&&S.pk.length)?`<button type="button" class="btn ok w-full text-xs sm:text-sm" onclick="closeUno();offerGameReward('UNO',${r.bonus},'${r.won?'Menang':'Kalah'} · Sisa kartu AI: ${r.aiLeft}')">🎁 Klaim Bonus Bunga (+${String(r.bonus).replace('.',',')}% / 1 hari)</button>`:''}
+      <div class="grid grid-cols-2 gap-2"><button type="button" class="btn pri text-sm" onclick="startUno()">Main lagi</button><button type="button" class="btn text-sm" onclick="closeUno()">Tutup</button></div>`;
+    return;
+  }
+  const top=g.discard[g.discard.length-1];
+  const colPicker=g.pickCol!=null
+    ?`<div class="tile space-y-1.5 text-center"><p class="text-xs font-bold">Pilih Warna Wild:</p><div class="grid grid-cols-4 gap-1.5">${UNO_COLS.map(c=>`<button type="button" class="btn text-xs" style="background:${c==='r'?'#DC2626':c==='b'?'#2563EB':c==='g'?'#16A34A':'#CA8A04'};color:#fff;border:0" onclick="unoPlay('p',${g.pickCol},'${c}')">${UNO_CN[c]}</button>`).join('')}</div></div>`:'';
+  const handHtml=g.p.map((c,i)=>{
+    const ok=g.turn==='p'&&unoCanPlay(c,g);
+    return `<button type="button" class="uno-card ${c.c} ${ok?'play':'dim'}" ${ok?'':'disabled'} onclick="unoTap(${i})">${c.v}</button>`;
+  }).join('');
+  b.innerHTML=`<div class="flex items-center justify-between text-xs">
+      <span class="pill" style="background:var(--in)">🤖 AI: <b class="num">${g.ai.length}</b> kartu</span>
+      <span class="pill" style="background:var(--pri-bg);color:var(--pri)">Warna: <b>${UNO_CN[g.curCol]}</b></span>
+    </div>
+    <p class="text-xs font-bold text-center">${esc(g.msg)}</p>
+    <div class="uno-pile">
+      <button type="button" class="uno-card back" ${g.turn==='p'?'':'disabled'} onclick="unoPlayerDraw()">AMBIL<span style="font-size:10px;opacity:.8">(${g.deck.length})</span></button>
+      <div class="uno-card ${g.curCol}" style="cursor:default">${top.v}</div>
+    </div>
+    ${colPicker}
+    <div class="space-y-1.5">
+      <div class="flex items-center justify-between text-xs"><span class="mu">Kartumu (${g.p.length})</span>${g.p.length===2&&g.turn==='p'?`<button type="button" class="btn bad text-xs" style="padding:.25rem .65rem" onclick="ui.ug.unoCalled=true;toast('UNO! diteriakkan!')">🔊 Teriak UNO!</button>`:''}</div>
+      <div class="uno-hand">${handHtml}</div>
+    </div>`;
+}
+
 // Sistem Penonton Live (Mode Hanya Lihat Otomatis via GitHub Gist)
 const GK='tabungan_gist_v1',GVK='tabungan_gist_view_v1',G_FILE='tabungan-pantau.json';
 const V_T2C={setor:0,tarik:1,bunga:2,transfer:3},V_C2T=['setor','tarik','bunga','transfer'];
@@ -2894,15 +3238,14 @@ function viewerPayloadObj(days){
   const core={
     v:1,gen,
     set:{r:srcS.set.rate,x:srcS.set.tax,h:srcS.set.h,m:srcS.set.m,rd:srcS.set.round!==false},
-    pk:srcS.pk.map(p=>({id:p.id,n:p.name,b:p.bal,i:p.int,d:pocketDepositTotal(p.id,null,srcS),r:p.rate!=null?p.rate:null,g:p.goal||null,ic:p.icon||'🌱',c:p.color||'#0f9d8a',a:p.aset?{d:+p.aset.dep||0,s:+p.aset.sbn||0,r:+p.aset.rd||0,h:+p.aset.shm||0}:null,sk:p.streak?{u:+p.streak.used||0,t:+p.streak.startTs||0,x:p.streak.dead?1:0}:null})),
+    pk:srcS.pk.map(p=>({id:p.id,n:p.name,b:p.bal,i:p.int,d:pocketDepositTotal(p.id,null,srcS),r:p.rate!=null?p.rate:null,g:p.goal||null,ic:p.icon||'🌱',c:p.color||'#0f9d8a',w:p.wish||'',fq:p.freq||'d',lk:p.lockUntil||'',sk:p.streak?{u:+p.streak.used||0,t:+p.streak.startTs||0,x:p.streak.dead?1:0}:null})),
     hist:histRaw.map(h=>{
       const row=[h.ts,V_T2C[h.type],h.pid,h.amt,h.note||''];
       if(h.type==='bunga')row.push(h.g!=null?h.g:h.amt,h.t!=null?h.t:0,h.n!=null?h.n:h.amt);
       else if(h.type==='transfer')row.push(h.dir==='in'?1:0,h.other||'',h.otherPid||0);
       return row;
     }),
-    gm,tr,
-    as:srcS.aset?{d:+srcS.aset.dep||0,s:+srcS.aset.sbn||0,r:+srcS.aset.rd||0,h:+srcS.aset.shm||0,n:String(srcS.aset.note||''),u:+srcS.aset.upd||0}:null
+    gm,tr
   };
   const ch=sha256('tbv1|'+JSON.stringify(core)).slice(0,8).toUpperCase();
   return Object.assign(core,{ch});
@@ -2920,7 +3263,7 @@ function unpackViewerObj(obj){
     throw new Error('Data pantau tidak valid atau rusak.');
   const pkMap={};
   const pk=obj.pk.map(p=>{
-    const item={id:p.id,name:String(p.n||''),bal:+p.b||0,int:+p.i||0,mgrTot:0,mgrOut:0,rate:p.r!=null?+p.r:null,goal:p.g>0?+p.g:null,icon:p.ic||'🌱',color:p.c||'#0f9d8a',pinMode:'off',pinHash:null,aset:p.a?{dep:+p.a.d||0,sbn:+p.a.s||0,rd:+p.a.r||0,shm:+p.a.h||0,note:'',upd:0}:{dep:0,sbn:0,rd:0,shm:0,note:'',upd:0},streak:p.sk?{used:+p.sk.u||0,startTs:+p.sk.t||0,dead:!!p.sk.x}:{used:0,startTs:0,dead:false}};
+    const item={id:p.id,name:String(p.n||''),bal:+p.b||0,int:+p.i||0,mgrTot:0,mgrOut:0,rate:p.r!=null?+p.r:null,goal:p.g>0?+p.g:null,icon:p.ic||'🌱',color:p.c||'#0f9d8a',pinMode:'off',pinHash:null,wish:String(p.w||''),freq:p.fq||'d',lockUntil:p.lk||'',msHit:[],streak:p.sk?{used:+p.sk.u||0,startTs:+p.sk.t||0,dead:!!p.sk.x}:{used:0,startTs:0,dead:false}};
     if(typeof p.d==='number'&&isFinite(p.d)&&p.d>=0)item._dep=p.d;
     pkMap[item.id]=item.name;
     return item;
@@ -2945,7 +3288,6 @@ function unpackViewerObj(obj){
   const vs=def();
   vs.set={rate:+obj.set.r||0,tax:+obj.set.x||0,h:+obj.set.h||0,m:+obj.set.m||0,round:obj.set.rd!==false};
   vs.pk=pk;vs.hist=hist;vs.mgrV=2;vs.last=prevB(core.gen||Date.now());
-  if(obj.as&&typeof obj.as==='object')vs.aset={dep:+obj.as.d||0,sbn:+obj.as.s||0,rd:+obj.as.r||0,shm:+obj.as.h||0,note:String(obj.as.n||''),upd:+obj.as.u||0};
   vs.game={v:2,pk:gpk};
   return{state:vs,gen:+core.gen||Date.now(),code:expect,trunc:!!core.tr};
 }
@@ -4071,7 +4413,7 @@ document.addEventListener('visibilitychange',()=>{
   else if(isView()&&ui.viewGistId){tick();if(Date.now()-(ui.viewCheckedAt||0)>15000)refreshGistViewer(false)}
   else{tick();if(evalAllBadges().length)render();if(GC&&GC.token&&GC.gistId&&GC.pending)syncToGist({force:false,quiet:true});checkDueAlerts()}
 });
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('debtAlert'))dismissDebtAlert();else if($('debtM'))closeDebts();else if($('cg'))closeChess();else if($('gh'))closeGames();else if($('fg'))closeFinGame();else if($('mg'))closeMath();else if($('ai'))closeAI();else if(!$('modal').classList.contains('hidden'))closeM()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('debtAlert'))dismissDebtAlert();else if($('debtM'))closeDebts();else if($('cg'))closeChess();else if($('gh'))closeGames();else if($('ug'))closeUno();else if($('dg'))closeDomino();else if($('fg'))closeFinGame();else if($('mg'))closeMath();else if($('ai'))closeAI();else if(!$('modal').classList.contains('hidden'))closeM()}});
 
 
 if('serviceWorker' in navigator&&/^https?:$/i.test(location.protocol)){
@@ -4096,7 +4438,7 @@ window.openGames=()=>{
   sheet('gh',`<div class="flex items-center justify-between gap-2 pb-3 mb-3" style="border-bottom:1px solid var(--ln)">
     <div class="flex items-center gap-2"><span style="color:var(--pri)">${ic('game',20)}</span><div><p class="font-extrabold leading-tight">Permainan</p><p class="text-[11px] mu">Pilih game yang mau dimainkan</p></div></div>
     <button type="button" class="btn ib" onclick="closeGames()" aria-label="Tutup">${ic('x')}</button></div>
-    <div class="grid gap-2.5">${g('game','Game Matematika','Hitung cepat · Bonus bunga 0%–1% (1 hari)',"closeGames();openMath()")}${g('coin','Edukasi Finansial','Misi Belanja Hemat &amp; Bunga Majemuk · Bonus 0%–1%',"closeGames();openFinGame()")}${g('chess','Catur Pro — Stockfish AI Live','Bot Stockfish, Coach Stockfish, 1v1 Cepat · Bonus 0%–1%',"closeGames();openChess()")}</div>`);
+    <div class="grid gap-2.5">${g('game','Game Matematika','Hitung cepat · Bonus bunga 0%–1% (1 hari)',"closeGames();openMath()")}${g('coin','Edukasi Finansial','Misi Belanja Hemat &amp; Bunga Majemuk · Bonus 0%–1%',"closeGames();openFinGame()")}${g('chess','Catur Pro — Stockfish AI Live','Bot Stockfish, Coach Stockfish, 1v1 Cepat · Bonus 0%–1%',"closeGames();openChess()")}${g('layers','Domino (Gaple) · AI Cerdas','Strategi 1 vs AI · Bonus bunga 0%–1% (1 hari)',"closeGames();openDomino()")}${g('star','UNO · AI Cerdas','Kartu aksi & strategi · Bonus bunga 0%–1% (1 hari)',"closeGames();openUno()")}</div>`);
 };
 window.closeGames=()=>{const d=q('gh');if(d)d.remove()};
 

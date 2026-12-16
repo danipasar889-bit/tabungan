@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tabungan-imbal-hasil-v9';
+const CACHE_NAME = 'tabungan-imbal-hasil-v10';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -6,10 +6,24 @@ const CORE_ASSETS = [
   './app.js',
   './manifest.json'
 ];
+const CDN_PRECACHE = [
+  'https://cdn.jsdelivr.net/npm/stockfish.js@10.0.2/stockfish.js',
+  'https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.js'
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS)).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME).then(async (cache) => {
+      await cache.addAll(CORE_ASSETS);
+      // Precache Stockfish CDN secara non-blocking agar instalasi tetap sukses meski offline
+      await Promise.allSettled(
+        CDN_PRECACHE.map((url) =>
+          fetch(url, { mode: 'cors' })
+            .then((res) => { if (res && res.ok) return cache.put(url, res); })
+            .catch(() => {})
+        )
+      );
+    }).then(() => self.skipWaiting())
   );
 });
 
@@ -25,7 +39,6 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  // Never cache GitHub Gist API calls so Live Viewer always gets fresh data
   if (url.hostname.includes('api.github.com') || url.hostname.includes('gist.githubusercontent.com')) return;
   event.respondWith(
     caches.match(req).then((cached) => {
