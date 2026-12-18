@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tabungan-imbal-hasil-v11';
+const CACHE_NAME = 'tabungan-imbal-hasil-v12';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -9,7 +9,8 @@ const CORE_ASSETS = [
 const CDN_PRECACHE = [
   'https://cdn.jsdelivr.net/npm/stockfish.js@10.0.2/stockfish.js',
   'https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.js',
-  'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'
+  'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js',
+  'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js'
 ];
 
 self.addEventListener('install', (event) => {
