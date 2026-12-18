@@ -149,25 +149,29 @@
           <div class="sec-head">
             <div class="min-w-0">
               <h2 class="font-extrabold text-base sm:text-lg leading-tight">Analitik</h2>
-              <p class="text-[11px] mu">Ringkasan arus kas &amp; tren</p>
+              <p id="fSub" class="text-[11px] mu">Ringkasan arus kas, rasio &amp; tren akurat</p>
             </div>
             <select id="fSel" class="inp text-xs flex-none" style="width:auto;padding:.42rem .65rem" aria-label="Pilih penabung analitik" onchange="ui.fp=this.value==='all'?'all':+this.value;renderFin()"></select>
           </div>
 
+          <div id="fPer" class="an-pills" role="tablist" aria-label="Rentang waktu analitik"></div>
+
           <div class="grid grid-cols-3 gap-2">
-            <div class="tile">
+            <div class="tile an-kpi an-kpi-in">
               <p class="text-[11px] mu">Pemasukan</p>
               <p id="fIn" class="num text-sm sm:text-base mt-1 break-words" style="color:var(--ok)">Rp0</p>
             </div>
-            <div class="tile">
+            <div class="tile an-kpi an-kpi-out">
               <p class="text-[11px] mu">Pengeluaran</p>
               <p id="fOut" class="num text-sm sm:text-base mt-1 break-words" style="color:var(--bad)">Rp0</p>
             </div>
-            <div class="tile">
-              <p class="text-[11px] mu">Bersih</p>
+            <div class="tile an-kpi an-kpi-net">
+              <p class="text-[11px] mu">Arus Kas Bersih</p>
               <p id="fNet" class="num text-sm sm:text-base mt-1 break-words">Rp0</p>
             </div>
           </div>
+
+          <div id="fMeta" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
 
           <div class="an-grid">
             <div id="fh" class="card p-4"></div>
