@@ -1,7 +1,7 @@
 {
   "name": "Tabungan Imbal Hasil — Ramadhani Mubarak",
   "short_name": "Tabungan Pro",
-  "description": "Aplikasi edukasi tabungan imbal hasil harian, lencana investor, analitik, hutang-piutang, dan permainan edukatif 100% offline.",
+  "description": "Aplikasi edukasi tabungan imbal hasil harian, 52 mata uang tampilan, analitik, pengelola, dan 6 permainan layar penuh & mabar 100% offline.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

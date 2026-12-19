@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- Tabungan Imbal Hasil v15 -->
 <html lang="id" data-theme="dark">
 <head>
   <meta charset="utf-8">
@@ -7,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="manifest" href="manifest.json">
-  <title>Tabungan Imbal Hasil</title>
+  <title>Tabungan Imbal Hasil · v15</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -28,6 +29,7 @@
           </div>
         </div>
         <div class="topbar-act flex items-center gap-1.5 flex-none">
+          <button id="curBtn" type="button" class="btn cur-pill" onclick="openCurrencyModal()" title="Ubah mata uang tampilan" aria-label="Ubah mata uang tampilan">🇮🇩 IDR</button>
           <button id="eye" type="button" class="btn ib" onclick="togglePriv()" aria-label="Sembunyikan atau tampilkan saldo"></button>
           <button type="button" class="btn ib" onclick="openCalc()" aria-label="Kalkulator" data-i="calc" data-s="17"></button>
           <button id="thBtn" type="button" class="btn ib hidden" onclick="toggleTheme()" aria-label="Tema"></button>
@@ -81,12 +83,13 @@
                 <button type="button" class="btn calc-bar text-xs sm:text-sm flex items-center justify-center gap-1.5" onclick="openGames()"><span data-i="game" data-s="14"></span><span>Main</span></button>
               </div>
 
-              <div class="pt-2 border-t" style="border-color:var(--ln)">
-                <div class="flex items-center justify-between text-[10px] mu mb-1">
-                  <span>Tren 14 hari</span>
-                  <span style="color:var(--pri2)">●</span>
+              <div class="pt-2.5 border-t space-y-2" style="border-color:var(--ln)">
+                <div class="flex items-center justify-between gap-2 text-[11px]">
+                  <span id="spLbl" class="font-bold mu truncate">Tren 2 minggu lalu</span>
+                  <span id="spDelta" class="sp-delta eq num">0%</span>
                 </div>
                 <div id="sp"></div>
+                <div id="spRanges" class="sp-ranges" role="tablist" aria-label="Rentang riwayat tren"></div>
               </div>
             </div>
 
@@ -202,6 +205,29 @@
               <div class="tile">
                 <p class="text-[11px] mu">Dicairkan</p>
                 <p id="mWtot" class="num text-sm sm:text-base mt-1 break-words" style="color:var(--bad)">Rp0</p>
+              </div>
+            </div>
+            <div class="pt-2 border-t space-y-1.5" style="border-color:var(--ln)">
+              <div class="flex items-center justify-between gap-2">
+                <p class="text-[11px] font-extrabold uppercase tracking-wider" style="color:var(--pri2)">Penghasilan Pengelola</p>
+                <span id="mIncScope" class="text-[10px] mu truncate">Semua penabung</span>
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <div class="tile mgr-inc-tile inc-d">
+                  <p class="text-[10px] mu">Penghasilan Harian</p>
+                  <p id="mIncDay" class="num text-xs sm:text-sm mt-0.5 break-words" style="color:var(--ok)">Rp0</p>
+                  <p id="mIncDaySub" class="text-[9.5px] mu num mt-0.5 truncate">Est. Rp0/hr</p>
+                </div>
+                <div class="tile mgr-inc-tile inc-m">
+                  <p class="text-[10px] mu">Penghasilan Bulanan</p>
+                  <p id="mIncMon" class="num text-xs sm:text-sm mt-0.5 break-words" style="color:var(--pri2)">Rp0</p>
+                  <p id="mIncMonSub" class="text-[9.5px] mu num mt-0.5 truncate">Est. Rp0/bln</p>
+                </div>
+                <div class="tile mgr-inc-tile inc-y">
+                  <p class="text-[10px] mu">Penghasilan Tahunan</p>
+                  <p id="mIncYr" class="num text-xs sm:text-sm mt-0.5 break-words" style="color:var(--am)">Rp0</p>
+                  <p id="mIncYrSub" class="text-[9.5px] mu num mt-0.5 truncate">Est. Rp0/thn</p>
+                </div>
               </div>
             </div>
             <p id="mLeg" class="hidden text-xs p-2.5 rounded-lg" style="background:var(--in);color:var(--am)"></p>
