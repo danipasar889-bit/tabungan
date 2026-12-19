@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#090B10">
+  <meta name="theme-color" content="#04070E">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="manifest" href="manifest.json">
@@ -16,7 +16,6 @@
 </head>
 <body>
   <div id="appShell" class="app-shell">
-    <!-- Top Bar -->
     <header class="topbar">
       <div class="topbar-in">
         <div class="flex items-center gap-2.5 min-w-0">
@@ -25,47 +24,45 @@
           </span>
           <div class="min-w-0">
             <span class="brand block truncate leading-tight">Tabungan Imbal Hasil</span>
-            <span class="text-[10px] mu block truncate leading-tight">Ramadhani mubarak</span>
+            <span class="text-[10px] mu block truncate leading-tight">Ramadhani Mubarak</span>
           </div>
         </div>
         <div class="topbar-act flex items-center gap-1.5 flex-none">
           <button id="eye" type="button" class="btn ib" onclick="togglePriv()" aria-label="Sembunyikan atau tampilkan saldo"></button>
-          <button type="button" class="btn ib" onclick="openCalc()" aria-label="Kalkulator" data-i="calc" data-s="18"></button>
+          <button type="button" class="btn ib" onclick="openCalc()" aria-label="Kalkulator" data-i="calc" data-s="17"></button>
           <button id="thBtn" type="button" class="btn ib hidden" onclick="toggleTheme()" aria-label="Tema"></button>
-          <button id="gearBtn" type="button" class="btn ib" onclick="openSettings()" aria-label="Pengaturan" data-i="gear" data-s="18"></button>
-          <button type="button" class="btn ib" onclick="openMenu()" aria-label="Menu" data-i="menu" data-s="18"></button>
+          <button id="gearBtn" type="button" class="btn ib" onclick="openSettings()" aria-label="Pengaturan" data-i="gear" data-s="17"></button>
+          <button type="button" class="btn ib pri-soft" onclick="openMenu()" aria-label="Menu" data-i="menu" data-s="17"></button>
         </div>
       </div>
     </header>
 
-    <!-- Layout Shell: Adaptive Navigation + Main Content -->
     <div class="shell-body">
       <aside class="side-nav" aria-label="Navigasi utama">
         <nav id="nav" class="nav-wrap"></nav>
       </aside>
 
       <main class="main-col">
-        <!-- Live Viewer Status Bar -->
         <div id="viewBar" class="vbar hidden"></div>
 
         <!-- TAB 1: RINGKASAN -->
         <section id="p1" class="dash-grid">
-          <div class="dash-main space-y-3">
-            <div class="hero p-4 sm:p-5 space-y-3.5">
+          <div class="dash-main space-y-2.5">
+            <div class="hero p-4 sm:p-5 space-y-3">
               <div class="hero-head flex items-start justify-between gap-3">
                 <div class="min-w-0 flex-1">
-                  <p class="text-[11px] uppercase tracking-wider font-bold mu">Total Saldo</p>
+                  <p class="text-[10px] uppercase tracking-widest font-bold mu">Total Saldo</p>
                   <p id="dTotal" class="num hero-total font-extrabold mt-0.5 tracking-tight break-words">Rp0</p>
                 </div>
                 <div id="dBadge" class="hero-pill text-right flex-none">
-                  <p id="dCd" class="num text-xs font-extrabold" style="color:var(--pri)">00:00:00</p>
-                  <p id="dHour" class="text-[10px] mu">setiap jam 01:00</p>
+                  <p id="dCd" class="num text-xs font-extrabold" style="color:var(--pri2)">00:00:00</p>
+                  <p id="dHour" class="text-[10px] mu">jam 01:00</p>
                 </div>
               </div>
 
               <div class="grid grid-cols-2 gap-2">
                 <div class="hero-stat">
-                  <p class="text-[10px] mu">Estimasi imbal harian</p>
+                  <p class="text-[10px] mu">Estimasi imbal/hari</p>
                   <p id="dRate" class="num text-sm mt-0.5 break-words" style="color:var(--ok)">+Rp0 / hari</p>
                 </div>
                 <div id="dIntC" class="hero-stat">
@@ -78,16 +75,16 @@
               <p id="dSim" class="text-[11px] empty:hidden" style="color:var(--am)"></p>
 
               <div id="dAct" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                <button type="button" class="btn pri text-xs sm:text-sm flex items-center justify-center gap-1.5" onclick="addPocket()"><span data-i="plus" data-s="15"></span><span>Kantong</span></button>
-                <button type="button" class="btn text-xs sm:text-sm flex items-center justify-center gap-1.5" onclick="transfer()"><span data-i="swap" data-s="15"></span><span>Transfer</span></button>
-                <button type="button" class="btn text-xs sm:text-sm flex items-center justify-center gap-1.5" onclick="openSplitDeposit()"><span data-i="layers" data-s="15"></span><span>Bagi Setor</span></button>
-                <button type="button" class="btn calc-bar text-xs sm:text-sm flex items-center justify-center gap-1.5" onclick="openCalc()"><span data-i="calc" data-s="15"></span><span>Hitung</span></button>
+                <button type="button" class="btn pri text-xs sm:text-sm flex items-center justify-center gap-1.5" onclick="addPocket()"><span data-i="plus" data-s="14"></span><span>Kantong</span></button>
+                <button type="button" class="btn text-xs sm:text-sm flex items-center justify-center gap-1.5" onclick="transfer()"><span data-i="swap" data-s="14"></span><span>Transfer</span></button>
+                <button type="button" class="btn text-xs sm:text-sm flex items-center justify-center gap-1.5" onclick="openSplitDeposit()"><span data-i="layers" data-s="14"></span><span>Bagi Setor</span></button>
+                <button type="button" class="btn calc-bar text-xs sm:text-sm flex items-center justify-center gap-1.5" onclick="openGames()"><span data-i="game" data-s="14"></span><span>Main</span></button>
               </div>
 
               <div class="pt-2 border-t" style="border-color:var(--ln)">
                 <div class="flex items-center justify-between text-[10px] mu mb-1">
-                  <span>Tren saldo 14 hari terakhir</span>
-                  <span style="color:var(--pri)">●</span>
+                  <span>Tren 14 hari</span>
+                  <span style="color:var(--pri2)">●</span>
                 </div>
                 <div id="sp"></div>
               </div>
@@ -96,48 +93,47 @@
             <div id="pt" class="grid grid-cols-3 gap-2"></div>
           </div>
 
-          <div class="dash-side space-y-3">
+          <div class="dash-side space-y-2.5">
             <div id="ins" class="ins-grid"></div>
-            <div id="dn" class="card p-4"></div>
+            <div id="dn" class="card p-3.5"></div>
           </div>
         </section>
 
-        <!-- TAB 2: KANTONG & RIWAYAT TRANSAKSI -->
-        <section id="p2" class="hidden space-y-3.5">
+        <!-- TAB 2: KANTONG & RIWAYAT -->
+        <section id="p2" class="hidden space-y-3">
           <div class="sec-head">
             <div class="min-w-0">
               <h2 class="font-extrabold text-base sm:text-lg leading-tight">Kantong</h2>
-              <p id="pkCount" class="text-[11px] mu">Daftar tabungan penabung</p>
+              <p id="pkCount" class="text-[11px] mu">Tabungan aktif</p>
             </div>
             <div class="flex items-center gap-1.5 flex-none">
-              <button id="p2AddBtn" type="button" class="btn text-xs flex items-center gap-1" style="padding:.42rem .68rem" onclick="addPocket()"><span data-i="plus" data-s="14"></span><span>Baru</span></button>
-              <button id="p2RepBtn" type="button" class="btn pri text-xs flex items-center gap-1.5" style="padding:.42rem .78rem" onclick="openReportHub()"><span data-i="doc" data-s="14"></span><span>Lihat Rapor</span></button>
+              <button id="p2AddBtn" type="button" class="btn text-xs flex items-center gap-1" style="padding:.4rem .65rem" onclick="addPocket()"><span data-i="plus" data-s="14"></span><span>Baru</span></button>
+              <button id="p2RepBtn" type="button" class="btn pri text-xs flex items-center gap-1.5" style="padding:.4rem .75rem" onclick="openReportHub()"><span data-i="doc" data-s="14"></span><span>Rapor</span></button>
             </div>
           </div>
 
           <div id="pockets" class="pk-grid"></div>
 
-          <!-- Riwayat Transaksi (tersembunyi & muncul bergiliran saat digulir) -->
           <div id="txSec" class="card tx-sec overflow-hidden">
-            <div class="p-3.5 space-y-2.5 border-b" style="border-color:var(--ln)">
+            <div class="p-3 space-y-2 border-b" style="border-color:var(--ln)">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="min-w-0">
-                  <h3 class="font-extrabold text-sm leading-tight">Riwayat &amp; Kalender Mutasi</h3>
-                  <p id="txSub" class="text-[11px] mu">Gulir ke area ini untuk menampilkan</p>
+                  <h3 class="font-extrabold text-sm leading-tight">Riwayat &amp; Kalender</h3>
+                  <p id="txSub" class="text-[11px] mu">Gulir untuk membuka</p>
                 </div>
                 <div class="flex items-center gap-1.5 flex-none">
                   <div class="tx-seg" role="tablist" aria-label="Tampilan riwayat">
                     <button id="txTabList" type="button" class="tx-seg-b on" onclick="setTxView('list')">Daftar</button>
                     <button id="txTabCal" type="button" class="tx-seg-b" onclick="setTxView('cal')">Kalender</button>
                   </div>
-                  <select id="tSel" class="inp text-xs flex-none" style="width:auto;padding:.38rem .58rem" aria-label="Filter penabung" onchange="ui.tp=this.value==='all'?'all':+this.value;renderTx()"></select>
+                  <select id="tSel" class="inp text-xs flex-none" style="width:auto;padding:.36rem .55rem" aria-label="Filter penabung" onchange="ui.tp=this.value==='all'?'all':+this.value;renderTx()"></select>
                 </div>
               </div>
               <div id="nf" class="flex flex-wrap items-center gap-2"></div>
             </div>
             <div id="txCue" class="tx-cue hidden">
               <span class="tx-cue-dot"></span>
-              <span>Gulir ke bawah untuk memunculkan riwayat secara bergiliran</span>
+              <span>Gulir ke bawah untuk menampilkan riwayat</span>
             </div>
             <div id="fList" class="tx-list"></div>
             <div id="txCal" class="hidden p-3 space-y-2.5"></div>
@@ -145,13 +141,13 @@
         </section>
 
         <!-- TAB 3: ANALITIK -->
-        <section id="p3" class="hidden space-y-3">
+        <section id="p3" class="hidden space-y-2.5">
           <div class="sec-head">
             <div class="min-w-0">
               <h2 class="font-extrabold text-base sm:text-lg leading-tight">Analitik</h2>
-              <p id="fSub" class="text-[11px] mu">Ringkasan arus kas, rasio &amp; tren akurat</p>
+              <p id="fSub" class="text-[11px] mu">Arus kas, rasio &amp; tren</p>
             </div>
-            <select id="fSel" class="inp text-xs flex-none" style="width:auto;padding:.42rem .65rem" aria-label="Pilih penabung analitik" onchange="ui.fp=this.value==='all'?'all':+this.value;renderFin()"></select>
+            <select id="fSel" class="inp text-xs flex-none" style="width:auto;padding:.4rem .62rem" aria-label="Pilih penabung analitik" onchange="ui.fp=this.value==='all'?'all':+this.value;renderFin()"></select>
           </div>
 
           <div id="fPer" class="an-pills" role="tablist" aria-label="Rentang waktu analitik"></div>
@@ -174,26 +170,26 @@
           <div id="fMeta" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
 
           <div class="an-grid">
-            <div id="fh" class="card p-4"></div>
-            <div id="ch" class="card p-4"></div>
+            <div id="fh" class="card p-3.5"></div>
+            <div id="ch" class="card p-3.5"></div>
           </div>
           <div id="rk2"></div>
         </section>
 
         <!-- TAB 4: PENGELOLA -->
-        <section id="p4" class="hidden space-y-3">
+        <section id="p4" class="hidden space-y-2.5">
           <div class="sec-head">
             <div class="min-w-0">
               <h2 class="font-extrabold text-base sm:text-lg leading-tight">Pengelola</h2>
-              <p class="text-[11px] mu">Fee dari imbal hasil per slot</p>
+              <p class="text-[11px] mu">Fee imbal hasil per slot</p>
             </div>
             <div class="flex items-center gap-1.5 flex-none">
-              <select id="mSel" class="inp text-xs" style="width:auto;padding:.42rem .6rem" aria-label="Filter slot pengelola" onchange="renderMgr()"></select>
+              <select id="mSel" class="inp text-xs" style="width:auto;padding:.4rem .58rem" aria-label="Filter slot pengelola" onchange="renderMgr()"></select>
               <button type="button" class="btn ib" onclick="lockMgr()" aria-label="Kunci menu Pengelola" title="Kunci Pengelola" data-i="lock" data-s="16"></button>
             </div>
           </div>
 
-          <div class="card p-4 space-y-3">
+          <div class="card p-3.5 space-y-2.5">
             <div class="grid grid-cols-3 gap-2">
               <div class="tile">
                 <p class="text-[11px] mu">Siap Cair</p>
@@ -237,8 +233,7 @@
     </div>
   </div>
 
-  <!-- Overlays & Print Container (terpisah dari #appShell agar cetak/PDF tidak pernah blank) -->
-  <div id="modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center" style="background:rgba(4,7,12,.74);backdrop-filter:blur(4px)"></div>
+  <div id="modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center" style="background:rgba(2,5,12,.78);backdrop-filter:blur(6px)"></div>
   <div id="toast" role="status" aria-live="polite"></div>
   <div id="printArea" aria-hidden="true"></div>
 

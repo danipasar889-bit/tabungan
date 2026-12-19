@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tabungan-imbal-hasil-v12';
+const CACHE_NAME = 'tabungan-imbal-hasil-v13';
 const CORE_ASSETS = [
   './',
   './index.html',
