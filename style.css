@@ -1,4 +1,4 @@
-/* Tabungan Imbal Hasil v15 */
+/* Tabungan Imbal Hasil v16 */
 :root{
   --bg:#04070E;
   --bg2:#070E1F;
@@ -580,3 +580,76 @@ html[data-device="touch-desktop"] #toast{bottom:24px;font-size:.9rem}
 @media print{
   #tetG{display:none !important}
 }
+
+/* ===== v16: Utility CSS 100% Lokal (Pengganti Tailwind CDN — 0 KB Internet) ===== */
+.hidden{display:none !important}
+.empty\:hidden:empty{display:none !important}
+.block{display:block}.inline-flex{display:inline-flex}.flex{display:flex}.grid{display:grid}
+.flex-col{flex-direction:column}.flex-wrap{flex-wrap:wrap}.flex-1{flex:1 1 0%}.flex-none{flex:none}
+.items-start{align-items:flex-start}.items-center{align-items:center}.items-end{align-items:flex-end}.items-baseline{align-items:baseline}
+.justify-start{justify-content:flex-start}.justify-center{justify-content:center}.justify-end{justify-content:flex-end}.justify-between{justify-content:space-between}.justify-self-end{justify-self:end}
+.grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}.grid-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}.grid-cols-4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.gap-0\.5{gap:.125rem}.gap-1{gap:.25rem}.gap-1\.5{gap:.375rem}.gap-2{gap:.5rem}.gap-2\.5{gap:.625rem}.gap-3{gap:.75rem}.gap-4{gap:1rem}
+.space-y-1>*+*{margin-top:.25rem}.space-y-1\.5>*+*{margin-top:.375rem}.space-y-2>*+*{margin-top:.5rem}.space-y-2\.5>*+*{margin-top:.625rem}.space-y-3>*+*{margin-top:.75rem}
+.p-2{padding:.5rem}.p-2\.5{padding:.625rem}.p-3{padding:.75rem}.p-3\.5{padding:.875rem}.p-4{padding:1rem}.p-5{padding:1.25rem}.p-6{padding:1.5rem}
+.px-1{padding-left:.25rem;padding-right:.25rem}.px-3{padding-left:.75rem;padding-right:.75rem}
+.py-1{padding-top:.25rem;padding-bottom:.25rem}.py-1\.5{padding-top:.375rem;padding-bottom:.375rem}.py-2{padding-top:.5rem;padding-bottom:.5rem}.py-4{padding-top:1rem;padding-bottom:1rem}.py-5{padding-top:1.25rem;padding-bottom:1.25rem}.py-6{padding-top:1.5rem;padding-bottom:1.5rem}.py-7{padding-top:1.75rem;padding-bottom:1.75rem}
+.pt-1{padding-top:.25rem}.pt-1\.5{padding-top:.375rem}.pt-2{padding-top:.5rem}.pt-2\.5{padding-top:.625rem}.pt-3{padding-top:.75rem}
+.pb-2{padding-bottom:.5rem}.pb-3{padding-bottom:.75rem}.pl-4{padding-left:1rem}
+.mt-0\.5{margin-top:.125rem}.mt-1{margin-top:.25rem}.mt-1\.5{margin-top:.375rem}.mt-2{margin-top:.5rem}.mt-2\.5{margin-top:.625rem}.mt-3{margin-top:.75rem}.mt-4{margin-top:1rem}.mt-auto{margin-top:auto}
+.mb-1{margin-bottom:.25rem}.mb-2{margin-bottom:.5rem}.mb-3{margin-bottom:.75rem}
+.ml-1{margin-left:.25rem}.ml-1\.5{margin-left:.375rem}.mr-1{margin-right:.25rem}
+.mx-1{margin-left:.25rem;margin-right:.25rem}.my-auto{margin-top:auto;margin-bottom:auto}
+.w-12{width:3rem}.h-12{height:3rem}.w-full{width:100%}.min-w-0{min-width:0}
+.max-w-\[55\%\]{max-width:55%}.max-h-52{max-height:13rem}.max-h-56{max-height:14rem}.max-h-60{max-height:15rem}
+.fixed{position:fixed}.relative{position:relative}.inset-0{inset:0}.z-50{z-index:50}
+.overflow-auto{overflow:auto}.overflow-hidden{overflow:hidden}.overflow-x-auto{overflow-x:auto}
+.rounded-lg{border-radius:.5rem}.rounded-xl{border-radius:.75rem}.rounded-2xl{border-radius:1rem}
+.border{border:1px solid var(--ln)}.border-t{border-top:1px solid var(--ln)}.border-b{border-bottom:1px solid var(--ln)}
+.text-\[9px\]{font-size:9px}.text-\[9\.5px\]{font-size:9.5px}.text-\[10px\]{font-size:10px}.text-\[11px\]{font-size:11px}
+.text-xs{font-size:.75rem;line-height:1rem}.text-sm{font-size:.875rem;line-height:1.25rem}.text-base{font-size:1rem;line-height:1.5rem}
+.text-lg{font-size:1.125rem;line-height:1.65rem}.text-xl{font-size:1.25rem;line-height:1.7rem}.text-2xl{font-size:1.5rem;line-height:1.95rem}.text-3xl{font-size:1.875rem;line-height:2.2rem}.text-4xl{font-size:2.25rem;line-height:2.5rem}
+.font-normal{font-weight:400}.font-semibold{font-weight:600}.font-bold{font-weight:700}.font-extrabold{font-weight:800}
+.text-left{text-align:left}.text-center{text-align:center}.text-right{text-align:right}
+.uppercase{text-transform:uppercase}.tracking-tight{letter-spacing:-.025em}.tracking-wider{letter-spacing:.05em}.tracking-widest{letter-spacing:.1em}
+.leading-tight{line-height:1.25}.leading-snug{line-height:1.35}.leading-relaxed{line-height:1.55}
+.truncate{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.whitespace-nowrap{white-space:nowrap}
+.break-words{overflow-wrap:break-word;word-break:break-word}.break-all{word-break:break-all}
+.cursor-pointer{cursor:pointer}.list-decimal{list-style-type:decimal}
+button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
+h1,h2,h3,h4,p{margin:0}
+table{border-collapse:collapse}
+@media (min-width:640px){
+  .sm\:col-span-2{grid-column:span 2/span 2}
+  .sm\:grid-cols-4{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .sm\:items-center{align-items:center}
+  .sm\:max-w-md{max-width:28rem}.sm\:max-w-lg{max-width:32rem}
+  .sm\:p-5{padding:1.25rem}
+  .sm\:text-sm{font-size:.875rem;line-height:1.25rem}.sm\:text-base{font-size:1rem;line-height:1.5rem}
+  .sm\:text-lg{font-size:1.125rem;line-height:1.65rem}.sm\:text-4xl{font-size:2.25rem;line-height:2.5rem}
+}
+@media (min-width:1024px){
+  .lg\:col-span-3{grid-column:span 3/span 3}
+}
+
+/* ===== v16: Warna Kontras Riwayat Transaksi (Setoran Hijau vs Imbal Harian Emas) ===== */
+.tx-setor{border-left:3.5px solid #34D399;background:linear-gradient(90deg,rgba(52,211,153,.07),transparent 52%)}
+.tx-bunga{border-left:3.5px solid #FBBF24;background:linear-gradient(90deg,rgba(251,191,36,.09),transparent 56%)}
+.tx-tarik{border-left:3.5px solid #F87171;background:linear-gradient(90deg,rgba(248,113,113,.07),transparent 52%)}
+.tx-trf{border-left:3.5px solid #60A5FA;background:linear-gradient(90deg,rgba(96,165,250,.07),transparent 52%)}
+.tx-tag{display:inline-flex;align-items:center;padding:.08rem .38rem;border-radius:999px;font-size:.59rem;font-weight:900;letter-spacing:.03em;margin-right:.32rem;vertical-align:middle;text-transform:uppercase}
+.tx-tag-s{background:rgba(52,211,153,.18);color:#34D399;border:1px solid rgba(52,211,153,.45)}
+.tx-tag-b{background:rgba(251,191,36,.2);color:#FDE047;border:1px solid rgba(251,191,36,.55)}
+.tx-tag-t{background:rgba(248,113,113,.18);color:#F87171;border:1px solid rgba(248,113,113,.45)}
+.tx-tag-x{background:rgba(96,165,250,.18);color:#93C5FD;border:1px solid rgba(96,165,250,.45)}
+.cal-dot-int{width:6px;height:6px;border-radius:50%;background:#FBBF24;display:inline-block}
+
+/* ===== v16: Grafik Tren Interaktif (Geser-Geser / Scrub & Pan Waktu) ===== */
+.chart-scrub{position:relative;touch-action:pan-y;cursor:ew-resize;user-select:none;-webkit-user-select:none}
+.chart-scrub svg{display:block;width:100%}
+.chart-tip{display:flex;align-items:center;justify-content:space-between;gap:.45rem;padding:.32rem .58rem;border-radius:.62rem;background:rgba(10,20,42,.92);border:1px solid rgba(96,165,250,.38);font-size:.7rem;margin-bottom:.32rem;min-height:26px}
+.chart-pan-bar{display:flex;align-items:center;justify-content:space-between;gap:.35rem;margin-top:.32rem}
+.chart-pan-btn{border:1px solid var(--ln);background:rgba(4,7,14,.62);color:var(--tx);border-radius:.5rem;padding:.2rem .54rem;font-size:.66rem;font-weight:800;cursor:pointer;white-space:nowrap;transition:all .14s}
+.chart-pan-btn:hover:not(:disabled){border-color:var(--pri2);background:rgba(59,130,246,.2)}
+.chart-pan-btn:disabled{opacity:.35;cursor:not-allowed}
+.saver-pill{display:inline-flex;align-items:center;gap:.2rem;font-size:.62rem;font-weight:800;padding:.14rem .45rem;border-radius:999px;background:rgba(52,211,153,.14);color:var(--ok);border:1px solid rgba(52,211,153,.35)}
