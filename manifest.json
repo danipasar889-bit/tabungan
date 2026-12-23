@@ -1,7 +1,7 @@
 {
   "name": "Tabungan Imbal Hasil — Ramadhani Mubarak",
   "short_name": "Tabungan Pro",
-  "description": "Aplikasi edukasi tabungan imbal hasil harian, 52 mata uang kurs otomatis, mode super hemat data, analitik interaktif, dan 6 permainan offline.",
+  "description": "Aplikasi edukasi tabungan imbal hasil harian konservatif (RDPU & Deposito), lencana saldo aktif, 52 mata uang kurs otomatis, mode super hemat data, dan 6 permainan offline.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
